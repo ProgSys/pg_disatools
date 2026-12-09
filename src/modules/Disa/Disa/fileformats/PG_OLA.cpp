@@ -98,10 +98,6 @@ bool PG_OLA::open(std::shared_ptr<PG::STREAM::In> reader, const std::function<vo
 		return FAILURE;
 	}
 
-	std::vector<std::string> nameTable;
-	if (auto entry = getParentEntry()) {
-		nameTable = readFileNames(entry.getInfo().getName());
-	}
 
 	unsigned int fileSize = reader->size();
 	const unsigned int numberOfFiles = reader->readUnsignedInt();
@@ -113,6 +109,12 @@ bool PG_OLA::open(std::shared_ptr<PG::STREAM::In> reader, const std::function<vo
 		m_isCompressed = m_decompressedSize > compressedSize;
 		reader->seek(4);
 	}
+
+	std::vector<std::string> nameTable;
+	if (auto entry = getParentEntry(); entry && !m_isCompressed) {
+		nameTable = readFileNames(entry.getInfo().getName());
+	}
+
 
 	const unsigned int headerSize = (m_isCompressed) ? 8 + numberOfFiles * sizeof(int) : 4 + numberOfFiles * sizeof(int);
 	if (m_isCompressed) reader->skip(4);
