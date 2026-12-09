@@ -29,7 +29,7 @@
 #include <Stream/PG_StreamInOutByteFile.h>
 
 
-bool PG_PSPFS::open(std::shared_ptr<PG::STREAM::In> reader, const std::function<void(PG_DisaFileEntry&)>& visitor) {
+bool PG_PSPFS::open(std::shared_ptr<PG::STREAM::In> reader) {
     if (reader->size() <= 0) return FAILURE;
    
     if (reader->readString(8) != "PSPFS_V1") {
@@ -62,15 +62,14 @@ bool PG_PSPFS::open(std::shared_ptr<PG::STREAM::In> reader, const std::function<
         info.setOffset(fileEntryData.offset);
         info.determinTypeFromFileExtention();
         entry.setInfo(std::move(info));
-        if(visitor) visitor(entry);
-
+        entry.setLocation(contains.size());
+        
         contains.emplace_back(std::move(entry));
     }
-
     m_originalReader = reader;
     const unsigned int currentPos = reader->pos();
+
     for (PG_DisaFileEntry& entry : contains) {
-        if (entry.getContainer()) continue;
         if (entry.getInfo().getType() != PG_DisaFileInfo::UNKNOWN) continue;
         auto entryReader = entry.createReader();
         entryReader->rewind();

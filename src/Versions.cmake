@@ -2,10 +2,10 @@
 # Each pg_app_version entry gives its target a PG_AppVersion.h (APP_VERSION, APP_NAME) and a VERSIONINFO resource.
 
 # Suite version, used for release packaging
-set(PROJECT_GLOBAL_NUMBER 1.2.2)
+set(PROJECT_GLOBAL_NUMBER 1.2.3)
 
 #              target                  version   display name
-pg_app_version(DisaFileManager         0.7.2     "Disa File Manager")
+pg_app_version(DisaFileManager         0.7.3     "Disa File Manager")
 pg_app_version(DisaMapEditor           0.5.1     "Disa Map Editor")
 pg_app_version(DisaModManager          0.3.8     "Disa Mod Manager")
 pg_app_version(DisaDataEditor          0.1.1     "Disa Data Editor")

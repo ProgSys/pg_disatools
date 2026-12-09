@@ -266,6 +266,11 @@ PG_DisaFileContainer* PG_DisaFileEntry::getParent() const {
 	return dynamic_cast<PG_DisaFileContainer*>(m_parent);
 }
 
+void PG_DisaFileEntry::setContainerRestore(std::shared_ptr<PG_DisaContainerInterface> container) {
+	container->m_parentFileEntryLocation = getLocation();
+	m_container = std::move(container);
+}
+
 void PG_DisaFileEntry::triggerFileChanged() {
 	if (m_index < 0) return;
 
@@ -421,12 +426,16 @@ bool PG_DisaFileContainer::open(const PG_File& file) {
 
 bool PG_DisaFileContainer::refresh(std::shared_ptr<PG::STREAM::In> reader) {
 	const auto lookUp = getEntiesWithContainer();
-	if (!open(reader, [&lookUp](PG_DisaFileEntry& entry) {
-		if (auto findIt = lookUp.find(entry.getName()); findIt != lookUp.end()) {
-			entry.setContainerRestore(findIt->second->getContainer());
-			entry.refresh(entry.createReader());
+	if (!open(reader)) return FAILURE;
+
+	if (!lookUp.empty()) {
+		for (auto& entry : *this) {
+			if (auto findIt = lookUp.find(entry.getName()); findIt != lookUp.end()) {
+				entry.setContainerRestore(std::move(findIt->second));
+				entry.refresh(entry.createReader());
+			}
 		}
-		})) return FAILURE;
+	}
 
 	//the read data now holds the removals and the edited extra data, so this container matches it again
 	m_filesRemoved = false;
@@ -509,6 +518,7 @@ std::shared_ptr<PG::STREAM::In> PG_DisaFileContainer::createReader() const {
 
 std::shared_ptr<PG::STREAM::In> PG_DisaFileContainer::createReaderOriginal() const {
 	if (m_originalReader) return m_originalReader;
+	if (auto c = m_changedContainer.lock()) return c->createReader();
 
 	if (m_file) {
 		return std::make_shared<PG::STREAM::InByteFile>(m_file);
@@ -525,7 +535,7 @@ std::shared_ptr<PG::STREAM::In> PG_DisaFileContainer::createReaderOriginal() con
 
 
 bool PG_DisaFileContainer::isModified() const {
-	return m_filesRemoved || m_entryDataChanged ||
+	return !m_changedContainer.expired() || m_filesRemoved || m_entryDataChanged ||
 		std::ranges::any_of(*this, [](const PG_DisaFileEntry& entry) { return entry.isModified(); });
 }
 
@@ -560,11 +570,12 @@ void PG_DisaFileContainer::extraDataChanged(PG_DisaFileEntry& entry, bool rename
 	notifyIsModifiedChanged();
 }
 
-std::unordered_map<std::string, const PG_DisaFileEntry*> PG_DisaFileContainer::getEntiesWithContainer() const {
-	std::unordered_map<std::string, const PG_DisaFileEntry*> lookUp;
+std::unordered_map<std::string, std::shared_ptr<PG_DisaContainerInterface>> PG_DisaFileContainer::getEntiesWithContainer() const {
+	std::unordered_map<std::string, std::shared_ptr<PG_DisaContainerInterface>> lookUp;
 	for (auto& entry : *this) {
-		if (!entry.getContainer()) continue;
-		lookUp[entry.getName()] = &entry;
+		auto c = entry.getContainer();
+		if (!c) continue;
+		lookUp[entry.getName()] = std::move(c);
 	}
 	return lookUp;
 }

@@ -79,7 +79,7 @@ unsigned int PG_KM3::computeHeaderSize(unsigned int numberOfFiles) {
 	return alignUp(fields + numberOfFiles * perEntry);
 }
 
-bool PG_KM3::open(std::shared_ptr<PG::STREAM::In> reader, const std::function<void(PG_DisaFileEntry&)>& visitor) {
+bool PG_KM3::open(std::shared_ptr<PG::STREAM::In> reader) {
 	FILE_CONTAINER_ERROR_TEST(!reader || !reader->isOpen(), "Reader is not open!");
 
 	const unsigned int fileSize = reader->size();
@@ -114,8 +114,7 @@ bool PG_KM3::open(std::shared_ptr<PG::STREAM::In> reader, const std::function<vo
 
 		entry.setExtraData(ids[i]);
 		entry.setInfo(std::move(info));
-		if (visitor) visitor(entry);
-
+		
 		contains.push_back(std::move(entry));
 		offset += sizes[i];
 	}

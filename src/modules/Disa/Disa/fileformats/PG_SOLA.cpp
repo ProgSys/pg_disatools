@@ -129,7 +129,7 @@ unsigned short PG_SOLA::getSpriteId(const PG_DisaFileEntry& entry) {
 	return buildSpriteId(entry.getInfo().getName().getFile());
 }
 
-bool PG_SOLA::open(std::shared_ptr<PG::STREAM::In> reader, const std::function<void(PG_DisaFileEntry&)>& visitor) {
+bool PG_SOLA::open(std::shared_ptr<PG::STREAM::In> reader) {
 	FILE_CONTAINER_ERROR_TEST(!reader->isOpen(), "Reader is not open!");
 
 	m_nameTable.clear();
@@ -175,7 +175,6 @@ bool PG_SOLA::open(std::shared_ptr<PG::STREAM::In> reader, const std::function<v
 
 		reader->seek(currentPos);
 		entry.setInfo(std::move(info));
-		if (visitor) visitor(entry);
 		contains.push_back(std::move(entry));
 	}
 

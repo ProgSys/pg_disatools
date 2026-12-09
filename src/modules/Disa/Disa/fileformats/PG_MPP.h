@@ -79,7 +79,7 @@ public:
 	typedef std::vector<std::uint8_t> Bytes;
 
 	using PG_DisaFileContainer::open;
-	bool open(std::shared_ptr<PG::STREAM::In> reader, const std::function<void(PG_DisaFileEntry&)>& visitor) final;
+	bool open(std::shared_ptr<PG::STREAM::In> reader) final;
 	bool save(std::shared_ptr<PG::STREAM::Out> writer) const final;
 
 	struct Stats {

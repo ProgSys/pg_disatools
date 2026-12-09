@@ -136,9 +136,7 @@ public:
         else
             setContainerIntern(container);
     }
-    void setContainerRestore(const std::shared_ptr<PG_DisaContainerInterface>& container) {
-        m_container = container;
-    }
+    void setContainerRestore(std::shared_ptr<PG_DisaContainerInterface> container);
 
     /**
     * @brief Will open file as given type
@@ -270,6 +268,7 @@ protected:
     std::weak_ptr<PG_DisaFileInterface> m_disaFileParent; //children keep parent alive, kinda like in real life
 };
 
+class PG_DisaChangedContainer;
 /**
 * @brief Base contanier
 */
@@ -294,10 +293,7 @@ public:
     std::vector<PG_DisaFileEntry> findAll(const std::regex& regex) const;
     PG_ListModelLocation findLocation(const PG_File& file, bool caseSensitive = true) const;
 
-    virtual bool open(std::shared_ptr<PG::STREAM::In> reader, const std::function<void(PG_DisaFileEntry&)>& visitor) = 0;
-    bool open(std::shared_ptr<PG::STREAM::In> reader) final {
-        return open(reader, {});
-    }
+    virtual bool open(std::shared_ptr<PG::STREAM::In> reader) = 0;
     inline bool open(const std::string& file) { return open(PG_File(file)); }
     virtual bool open(const PG_File& file);
     bool refresh(std::shared_ptr<PG::STREAM::In> reader) override;
@@ -332,7 +328,8 @@ public:
     */
     virtual bool uncompress(PG::STREAM::Out* writer) { return SUCCESS; };
 
-    void setReader(std::shared_ptr<PG::STREAM::In>&& reader) { m_originalReader = reader; }
+    void setReader(std::shared_ptr<PG::STREAM::In>&& reader) { m_originalReader = std::move(reader); }
+    void setChangedContainer(std::weak_ptr<PG_DisaChangedContainer>&& reader) { m_changedContainer = std::move(reader); }
 receivers:
     bool save() override;
     bool refresh() override;
@@ -346,12 +343,13 @@ protected:
     void notifyIsModifiedChanged();
     void fileEntryModefiedChanged(const PG_DisaFileEntry& entry) override;
     void extraDataChanged(PG_DisaFileEntry& entry, bool rename) override;
-    std::unordered_map<std::string, const PG_DisaFileEntry*> getEntiesWithContainer() const;
+    std::unordered_map<std::string, std::shared_ptr<PG_DisaContainerInterface>> getEntiesWithContainer() const;
 
     PG_File m_file;
     bool m_filesRemoved = false;
     bool m_entryDataChanged = false; //a entry's extra data was edited, the file bytes did not change
     mutable std::shared_ptr<PG::STREAM::In> m_originalReader; //for optimasation so we don't create a new reader for each file none stop
+    mutable std::weak_ptr<PG_DisaChangedContainer> m_changedContainer;
 };
 
 using VisitPair = std::pair < std::string, std::function<std::shared_ptr<PG_DisaFileContainer> (PG_DisaFileEntry& entry)>>;

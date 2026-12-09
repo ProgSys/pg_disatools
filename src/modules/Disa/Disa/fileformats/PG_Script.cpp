@@ -73,7 +73,7 @@ unsigned int PG_Script::getScriptId(const PG_DisaFileEntry& entry) {
 	return buildScriptId(entry.getInfo().getName().getFile());
 }
 
-bool PG_Script::open(std::shared_ptr<PG::STREAM::In> reader, const std::function<void(PG_DisaFileEntry&)>& visitor) {
+bool PG_Script::open(std::shared_ptr<PG::STREAM::In> reader) {
 	FILE_CONTAINER_ERROR_TEST(!reader || !reader->isOpen(), "Reader is not open!");
 
 	const unsigned int fileSize = reader->size();
@@ -114,7 +114,6 @@ bool PG_Script::open(std::shared_ptr<PG::STREAM::In> reader, const std::function
 		info.setName(buildScriptName(ids[i]));
 		entry.setInfo(std::move(info));
 		entry.setExtraData(ids[i]);
-		if (visitor) visitor(entry);
 
 		contains.push_back(std::move(entry));
 	}

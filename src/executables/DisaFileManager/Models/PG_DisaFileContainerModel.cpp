@@ -112,7 +112,12 @@ void PG_DisaFileContainerModel::setContainer(PG_DisaFileContainer* fileContainer
 }
 
 struct Ownership: public PG_Object {
-	std::shared_ptr<PG_DisaFileContainer> container;
+	using PG_Object::PG_Object;
+	Ownership(const std::shared_ptr<PG_DisaFileContainer>& c) : container(c) {
+		setName("Ownership");
+	}
+	}
+	std::shared_ptr<PG_DisaFileInterface> container;
 };
 
 void PG_DisaFileContainerModel::setOwningContainer(std::shared_ptr<PG_DisaFileContainer>&& container) {
@@ -120,10 +125,8 @@ void PG_DisaFileContainerModel::setOwningContainer(std::shared_ptr<PG_DisaFileCo
 	
 	Ownership* ownership = container->findFirstChild<Ownership>("Ownership");
 	if (!ownership) {
-		ownership = new Ownership();
-		ownership->setName("Ownership");
+		ownership = PG_new<Ownership>(container);
 		ownership->setParent(container.get());
-		ownership->container = container;
 	}
 	m_ownershipContainer = std::move(container);
 }
@@ -134,7 +137,9 @@ void PG_DisaFileContainerModel::openUi() {
 	Ownership* ownership = m_ownershipContainer->findFirstChild<Ownership>("Ownership");
 	if (!ownership) return;
 
-	disconnect(ownership->container.get(), &PG_DisaFileContainer::isModifiedChanged, ownership, nullptr);
+	if (auto* container = dynamic_cast<PG_DisaFileContainer*>(ownership->container.get())) {
+		disconnect(container, &PG_DisaFileContainer::isModifiedChanged, ownership, nullptr);
+	}
 }
 
 void PG_DisaFileContainerModel::closeUi() {
@@ -146,12 +151,14 @@ void PG_DisaFileContainerModel::closeUi() {
 		delete ownership;
 		return;
 	}
-	connect(ownership->container.get(), &PG_DisaFileContainer::isModifiedChanged, ownership, [ownership] {
-		if (ownership->container->isModified()) return;
-		ownership->setParent(nullptr);
-		ownership->deleteLater();
-		ownership->container.reset();
-	});
+	if (auto* container = dynamic_cast<PG_DisaFileContainer*>(ownership->container.get())) {
+		connect(container, &PG_DisaFileContainer::isModifiedChanged, ownership, [ownership] {
+			if (ownership->container->isModified()) return;
+			ownership->setParent(nullptr);
+			ownership->deleteLater();
+			ownership->container.reset();
+		});
+	}
 }
 
 PG_DisaFileContainerModel* PG_DisaFileContainerModel::tryOpen(const PG_File& file, std::shared_ptr<PG::STREAM::In> reader) {
@@ -208,15 +215,25 @@ void PG_DisaFileContainerModel::openEntry(PG_DisaFileEntry& fileEntry) {
 	//check if filecontaner is allready present
 	std::shared_ptr<PG_DisaFileContainer> container = fileEntry.getContainer<PG_DisaFileContainer>();
 	if (!container) {
+		auto changedFileContainer = fileEntry.getContainer<PG_DisaChangedContainer>();
+		//changedFileContainer->
+		if (!changedFileContainer && fileEntry.getContainer()) return; //has any other contianer?
 		container = PG_Disa::createFileContainer(fileEntry.getInfo().getType());
 		if (!container) return;
 		fileEntry.setContainer(container);
-		if (!container->open(fileEntry.createReader())) return;
+		if (changedFileContainer) {
+			container->setChangedContainer(changedFileContainer);
+			if (!container->open(container->createReaderOriginal())) return;
+			//container->addChild(PG_new<Ownership>(std::move(changedFileContainer) ));
+			PG_DisaFileManagerMainModel::get()->addChangedFile(container);
+		}
+		else {
+			if (!container->open(fileEntry.createReader())) return;
+		}
 	}
 
 	auto containerModel = PG_new<PG_DisaFileContainerModel>("PG_DisaFileContainerModel");
 	containerModel->setContainer(container.get());
-
 	containerModel->setOwningContainer(std::move(container));
 	PG_DisaFileManagerMainModel::get()->pushStack(containerModel);
 }

@@ -423,7 +423,7 @@ bool PG_ZIP::open(const PG_File& file) {
     return PG_DisaFileContainer::open(file);
 }
 
-bool PG_ZIP::open(std::shared_ptr<PG::STREAM::In> reader, const std::function<void(PG_DisaFileEntry&)>& visitor) {
+bool PG_ZIP::open(std::shared_ptr<PG::STREAM::In> reader) {
     if (!reader->isOpen()) return FAILURE;
     auto zipU = ZipWrapper::open(reader);
     if (!zipU) return FAILURE;
@@ -441,7 +441,6 @@ bool PG_ZIP::open(std::shared_ptr<PG::STREAM::In> reader, const std::function<vo
 
         PG_DisaFileEntry entry = PG_DisaFileEntry(this);
         entry.setInfo(std::move(info));
-        if (visitor) visitor(entry);
         entries.push_back(std::move(entry));
     }
     set(std::move(entries));

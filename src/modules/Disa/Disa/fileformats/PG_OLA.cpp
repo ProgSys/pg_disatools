@@ -91,7 +91,7 @@ static inline std::vector<std::string> readFileNames(std::string filename) {
 }
 
 
-bool PG_OLA::open(std::shared_ptr<PG::STREAM::In> reader, const std::function<void(PG_DisaFileEntry&)>& visitor) {
+bool PG_OLA::open(std::shared_ptr<PG::STREAM::In> reader) {
 	if (!reader || !reader->isOpen()) {
 		OUT_ERROR("Reader is not open!");
 		close();
@@ -164,7 +164,6 @@ bool PG_OLA::open(std::shared_ptr<PG::STREAM::In> reader, const std::function<vo
 		}
 
 		entry.setInfo(std::move(info));
-		if (visitor) visitor(entry);
 
 		contains.push_back(std::move(entry));
 	}

@@ -49,7 +49,7 @@ public:
 
 	using PG_DisaFileInterface::open;
 	/// There is no archive to parse, entries only arrive through add()
-	bool open(std::shared_ptr<PG::STREAM::In> reader, const std::function<void(PG_DisaFileEntry&)>& visitor) final {
+	bool open(std::shared_ptr<PG::STREAM::In> reader) final {
 		return FAILURE;
 	}
 	std::shared_ptr<PG::STREAM::In> createEntryReaderOriginal(const PG_DisaFileEntry& entry) const final;

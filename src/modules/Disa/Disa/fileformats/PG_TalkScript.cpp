@@ -215,7 +215,7 @@ PG_DisaTalkDatScriptEntry PG_TalkScript::getScriptInfo(const PG_DisaFileEntry& e
 	return buildScriptInfo(entry.getInfo().getName().getFile());
 }
 
-bool PG_TalkScript::open(std::shared_ptr<PG::STREAM::In> reader, const std::function<void(PG_DisaFileEntry&)>& visitor) {
+bool PG_TalkScript::open(std::shared_ptr<PG::STREAM::In> reader) {
 	FILE_CONTAINER_ERROR_TEST(!reader || !reader->isOpen(), "Reader is not open!");
 
 	const unsigned int fileSize = reader->size();
@@ -265,8 +265,6 @@ bool PG_TalkScript::open(std::shared_ptr<PG::STREAM::In> reader, const std::func
 		info.setName(std::move(name));
 		entry.setInfo(std::move(info));
 		entry.setExtraData(scriptInfo);
-		if (visitor) visitor(entry);
-
 		contains.push_back(std::move(entry));
 	}
 
