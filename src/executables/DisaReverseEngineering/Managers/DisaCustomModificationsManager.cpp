@@ -15,6 +15,7 @@
 #include <Stream/PG_StreamInOutByteVector.h>
 #include <Disa/fileformats/PG_ZIPUtil.h>
 #include <zip.h>
+#include <optional>
 #include <nlohmann/json.hpp>
 
 
@@ -127,92 +128,95 @@ DisaCustomModificationsManager::FaceHeader* DisaCustomModificationsManager::getF
 
 }
 
+namespace {
+	/**
+	* @brief Sanity check after DisaPartyCharacterInfo::addNewEntry(characterId, level), which builds the unit from the game's character table.
+	* @details Not a full check, only values the game copies directly from the table entry, so a unit built from the wrong entry
+	* (for example the fallback to entry 0 of 0x004dafc0) or a custom entry that was not written gets noticed.
+	* @returns true when everything matches.
+	*/
+	bool warnIfUnitDoesNotMatchData(const DisaPartyCharacterInfo& unit, const DisaDataCharacterInfo& data, unsigned short dataIndex,
+		unsigned short level, const PG_DisaIdentifier& identifier) {
+		bool isMatching = true;
+		auto check = [&](const char* name, auto unitValue, auto expectedValue) {
+			if (static_cast<long long>(unitValue) == static_cast<long long>(expectedValue)) return;
+			OUT_WARNING("New unit of \"" << identifier.getIdentifier() << "\" has " << name << " " << static_cast<long long>(unitValue)
+				<< " but the character data has " << static_cast<long long>(expectedValue) << "!");
+			isMatching = false;
+		};
+
+		check("characterId", unit.characterId, data.characterId);
+		check("charDatIndex", unit.charDatIndex, dataIndex);
+		check("spriteId", unit.spriteId, data.spriteId);
+		check("paletteIndex", unit.paletteIndex, data.paletteIndex);
+		check("level", unit.level, level);
+		check("jumpingPowerBase", unit.jumpingPowerBase, data.jumpPower);
+		check("movementBase", unit.movementBase, static_cast<unsigned char>(data.movement)); //the game copies only the low byte
+		check("counterBase", unit.counterBase, static_cast<unsigned char>(data.counter)); //the game copies only the low byte
+		return isMatching;
+	}
+}
+
 void DisaCustomModificationsManager::addCharacterToParty(const PG_DisaIdentifier& identifier, unsigned short level, int8_t mentorIndex) const{
 	if (!identifier.isValid()) return;
 	level = glm::clamp<unsigned short>(level, 1, 9999);
 
-	const PG_DisaDataCharacter* newCharData = nullptr;
-	PG_DisaCustomModificationsModel::DisplayInfo displayInfo;
-
-	if (identifier.isCustom()) {
-		const auto* character = getCharactersModel()->findCharacter(identifier);
-		if (!character) {
-			OUT_ERROR("Failed to find custom character with identifier \"" << identifier.getIdentifier() << "\"!");
-			return;
-		}
-
-		newCharData = &character->charData;
-		displayInfo = getDisplayInfo(identifier);
-	}
-	else {
-		auto findIt = std::ranges::find(DisaDataCharacterInfo::begin(), DisaDataCharacterInfo::end(), identifier.getNameAsNumber(), &DisaDataCharacterInfo::characterId);
-		if (findIt == DisaDataCharacterInfo::end()) {
-			OUT_ERROR("Failed to find character with identifier \"" << identifier.getIdentifier() << "\"!");
-			return;
-		}
-
-		newCharData = &*findIt;
-		displayInfo.characterId = newCharData->characterId;
-		displayInfo.spriteId = newCharData->spriteId;
-		displayInfo.faceId = newCharData->characterId;
-		displayInfo.charDataIndex = std::distance(DisaDataCharacterInfo::begin(), findIt);
-	}
-
-
-
-	if (!newCharData || displayInfo.characterId == 0 || displayInfo.charDataIndex == 0) {
-		OUT_ERROR("The character \"" << identifier.getIdentifier() << "\" has invalid data! (characterId or charDataIndex is 0)");
+	//one id for both kinds, a custom id is registeredIndex + PG_DisaIdentifier::customIdStart
+	const unsigned int characterId = identifier.isCustom() ? getCharactersModel()->getCharacterId(identifier) : identifier.getNameAsNumber();
+	if (characterId == 0) {
+		OUT_ERROR("Failed to find character with identifier \"" << identifier.getIdentifier() << "\"!");
 		return;
 	}
 
-	
+	//0x004dafc0 searches the same table by id and silently uses entry 0 when the id is missing, so check it first
+	const std::optional<unsigned int> charDataIndex = DisaDataCharacterInfo::getIndexById(static_cast<unsigned short>(characterId));
+	if (!charDataIndex) {
+		OUT_ERROR("Failed to find character with identifier \"" << identifier.getIdentifier() << "\" (id " << characterId << ") in the character data!");
+		return;
+	}
+	const DisaDataCharacterInfo& newCharData = DisaDataCharacterInfo::getEntry(*charDataIndex);
+
+	//nullptr for original characters that no mod changes
+	const PG_DisaModCharactersModel::CharacterInfo* modCharacter = getCharactersModel()->findCharacter(identifier);
+
 	if (mentorIndex > -1) {
 		if (mentorIndex >= DisaPartyCharacterInfo::getSize()) {
 			OUT_ERROR("Mentor index " << mentorIndex << " is out of bounds! Player party size is: " << DisaPartyCharacterInfo::getSize());
 			return;
 		}
-		OUT_INFO("Adding character \"" << newCharData->getName() << "\" with identifier \"" << identifier.getIdentifier() << "\" at level " << level << " and \"" << DisaPartyCharacterInfo::getEntry(mentorIndex).getName() << "\" as mentor.");
+		OUT_INFO("Adding character \"" << newCharData.getName() << "\" with identifier \"" << identifier.getIdentifier() << "\" at level " << level << " and \"" << DisaPartyCharacterInfo::getEntry(mentorIndex).getName() << "\" as mentor.");
 	}
 	else {
-		mentorIndex = std::max(mentorIndex, static_cast<int8_t>(-1));
-		OUT_INFO("Adding character \"" << newCharData->getName() << "\" with identifier \"" << identifier.getIdentifier() << "\" at level " << level << " and no mentor.");
+		mentorIndex = -1;
+		OUT_INFO("Adding character \"" << newCharData.getName() << "\" with identifier \"" << identifier.getIdentifier() << "\" at level " << level << " and no mentor.");
 	}
 
-	auto& newChar = DisaPartyCharacterInfo::addNewEntry();
-
-	//TODO all of this may do nothing as 0x004dafc0 resets everything :p
-	newChar.charName = newCharData->name;
-	newChar.charTitle = newCharData->title;
-	newChar.level = 1;
-	if(level != 1) newChar.experience = FP::getData<std::array<unsigned long long, 9999>>(0x005e9b28)[level] * newCharData->experienceScale;
-	newChar.characterId = displayInfo.characterId;
-	newChar.spriteId = displayInfo.spriteId;
-	newChar.charDatIndex = displayInfo.charDataIndex;
-
-	newChar.counterBase = newCharData->counter;
-	newChar.counter = newCharData->counter;
-	newChar.jumpingPowerBase = newCharData->jumpPower;
-	newChar.jumpingPower = newCharData->jumpPower;
-	newChar.movementBase = newCharData->movement;
-	newChar.movement = newCharData->movement;
-	
-
-	newChar.stats = newCharData->baseStats;
-	newChar.weaponMasteryBaseStats = newCharData->weaponMasteryBaseStats;
-	std::copy(newCharData->skillIds.begin(), newCharData->skillIds.end(), newChar.skillId.begin());
-	
-	FP::callFastFarA(0x004dafc0, &newChar, newChar.characterId, level, 0, 0); //peform level up
-	//level up function changes the face ID and other values
-	if (PG_DisaIdentifier::isCustomId(displayInfo.faceId)) {
-		newChar.setCustomPortraitId(displayInfo.faceId);
+	//0x004dafc0 clears the whole record (memset at 0x004db007) and fills it from the character data,
+	//so there is nothing to set up before, only the values below need to be changed afterwards
+	DisaPartyCharacterInfo* newCharPtr = DisaPartyCharacterInfo::addNewEntry(static_cast<unsigned short>(characterId), level);
+	if (!newCharPtr) {
+		OUT_ERROR("Failed to add character \"" << identifier.getIdentifier() << "\"! The party is full.");
+		return;
 	}
-	else {
-		newChar.portraitColor = newCharData->paletteIndex;
-		newChar.portraitImageId = displayInfo.faceId;
+	auto& newChar = *newCharPtr;
+	//TODO: sanity check, can be removed later
+	warnIfUnitDoesNotMatchData(newChar, newCharData, static_cast<unsigned short>(*charDataIndex), level, identifier);
+
+	if (identifier.isCustom() && modCharacter) {
+		//FUN_004d3f10 sets hasCustomName only for the original id ranges of generics, monsters and prinnies, so never for custom ids.
+		//Those ranges are the characters the Dark Assembly creates, and it always passes 1 to 0x004dafc0 (FUN_0048dfd0).
+		//So every custom character that can be recruited there keeps its name on a language change, the others follow the language.
+		newChar.hasCustomName = modCharacter->recruitmentType != PG_DisaModCharactersModel::CharacterInfo::RecruitmentType_None ? 1 : 0;
+	}
+
+	//0x004dafc0 already picked the original portrait by the sprite id (FUN_0046dc60), only a custom face has to be set
+	if (modCharacter) {
+		if (const unsigned short faceId = getFacesModel()->getFaceId(modCharacter->faceIdentifier); PG_DisaIdentifier::isCustomId(faceId)) {
+			newChar.setCustomPortraitId(faceId);
+		}
 	}
 
 	newChar.mentorIndex = mentorIndex;
-
 }
 
 void DisaCustomModificationsManager::recordEnemyKilled(DisaPartyCharacterInfo* characterInfo) {
@@ -298,21 +302,38 @@ void DisaCustomModificationsManager::loadCharactersIntoMemory() {
 		auto& c = charactersModel.getCharacters()[registration.characterIndex];
 
 		if (c.identifier.isCustom()) {
+			//the registered index decides the id and the slot behind the original characters
+			const unsigned int targetIndex = originalCharactersSize + registration.registeredIndex;
 			if (registration.added) {
-				reinterpret_cast<PG_DisaDataCharacter&>(DisaDataCharacterInfo::addNewEntry()) = c.charData;
+				if (targetIndex != DisaDataCharacterInfo::getSize()) {
+					OUT_WARNING("Custom character \"" << c.identifier << "\" is registered for index " << targetIndex << " of the character data, but the next free index is "
+						<< DisaDataCharacterInfo::getSize() << "! Appended at the next free index.");
+				}
+				c.charDataIndex = DisaDataCharacterInfo::getSize();
+				DisaDataCharacterInfo::addNewEntry();
+			}
+			else if (targetIndex < DisaDataCharacterInfo::getSize() && DisaDataCharacterInfo::getEntry(targetIndex).characterId == c.charData.characterId) {
+				c.charDataIndex = targetIndex;
+			}
+			else if (auto index = DisaDataCharacterInfo::getIndexById(c.charData.characterId)) {
+				OUT_WARNING("Custom character \"" << c.identifier << "\" is registered for index " << targetIndex << " of the character data, but its id "
+					<< c.charData.characterId << " is at index " << *index << "! That entry is replaced.");
+				c.charDataIndex = *index;
 			}
 			else {
-				reinterpret_cast<PG_DisaDataCharacter&>(DisaDataCharacterInfo::getEntry(registration.registeredIndex + originalCharactersSize)) = c.charData;
+				OUT_ERROR("Failed to replace custom character with identifier \"" << c.identifier << "\"! Entry not found!");
+				continue;
 			}
 		}
-		else if (auto findIt = std::ranges::find(DisaDataCharacterInfo::begin(), DisaDataCharacterInfo::end(), c.charData.characterId, &PG_DisaDataCharacter::characterId);
-			findIt != DisaDataCharacterInfo::end()) {
-			c.charDataIndex = std::distance(DisaDataCharacterInfo::begin(), findIt);
-			reinterpret_cast<PG_DisaDataCharacter&>(*findIt) = c.charData;
+		else if (auto index = DisaDataCharacterInfo::getIndexById(c.charData.characterId)) {
+			c.charDataIndex = *index;
 		}
 		else {
 			OUT_ERROR("Failed to replace character with identifier \"" << c.identifier << "\"! Entry not found!");
+			continue;
 		}
+
+		reinterpret_cast<PG_DisaDataCharacter&>(DisaDataCharacterInfo::getEntry(c.charDataIndex)) = c.charData;
 	}
 }
 

@@ -554,7 +554,7 @@ struct CommandTerminal {
 
             DisaCustomModificationsManager::get()->addCharacterToParty(identifier, 
                 args.size() > 1 ? std::max(1, PG_StringUtil::toInt(args[1])) : 1,
-                args.size() > 2 ? glm::clamp(-1,128, PG_StringUtil::toInt(args[2])): -1
+                static_cast<int8_t>(args.size() > 2 ? glm::clamp(PG_StringUtil::toInt(args[2]), -1, 127) : -1) //mentor index, int8_t
             );
         }
         else if (msg == "rs" || msg == "runScript") {

@@ -369,6 +369,8 @@ constexpr unsigned int aDisplayDungeonEntriesHoverIndex = 0x0088abec; //int
 constexpr unsigned int aKeyStates = 0x00778d98; //DisaKeyStates
 constexpr unsigned int aGlobalStateBits = 0x00619330; //The state of the game (bitmask)
 constexpr unsigned int aUnitsOwned = 0x0065db10; //The number of units the player has (ushort)
+constexpr unsigned int aUnitsReserve = 0x0065db12; //The number of units in the reserve (short), they are kept at the end of the 128 party records
+constexpr unsigned int partyCapacity = 128; //owned units fill the party records from the front, the reserve from the back
 //assebly
 constexpr unsigned int aAssemblyUnitInfos = 0x00619598; //A list of character header infos slots that will be inside the assembly (size 288)
 constexpr unsigned int aAssemblyUnitInfosLookup = 0x0088ba10; //A list of indeces (unsigned short) to slots in aAssemblyUnitInfos where characterId is set (max size 288)

@@ -2,6 +2,7 @@
 
 #include <DisaFunctions.h>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <Disa/dataStructs/PG_DisaStats.h>
 #include <Disa/dataStructs/PG_DisaDataCharacter.h>
 #include <Disa/dataStructs/PG_DisaPartyCharacter.h>
@@ -18,8 +19,23 @@ struct DisaPartyCharacterInfo : public PG_DisaPartyCharacter { //1720 unsigned c
     static std::string playerPartyToString();
     static std::string playerPartyToJson();
 
-    static DisaPartyCharacterInfo& addNewEntry();
-    static unsigned int getSize();
+    /**
+    * @brief Adds an empty unit (all zero, no mentor) at the end of the player party.
+    * Only an interface for now, nothing calls it.
+    * @return nullptr when the party is full, see addNewEntry(characterId, level).
+    */
+    static DisaPartyCharacterInfo* addNewEntry();
+    /**
+    * @brief Creates a new unit at the end of the player party.
+    * Port of FUN_004d3f10 (same behaviour), the game uses it itself when a unit joins (FUN_00489420, script FUN_004b6420).
+    * It calls 0x004dafc0, which builds the unit from the entry with characterId in the character table (entry 0 when the id is missing),
+    * then writes the party index of the unit to 0x691 and increases aUnitsOwned.
+    * hasCustomName (0x6b0) is set only for the original id ranges of generics, monsters, prinnies and 2900-2912, so never for custom ids.
+    * @return nullptr when the party is full. The array has 128 records and the stored units (0x0065db12)
+    * are kept at its end, so it is full once aUnitsOwned + stored units reaches 128.
+    */
+    static DisaPartyCharacterInfo* addNewEntry(unsigned short characterId, unsigned short level);
+    static int16_t getSize();
     static DisaPartyCharacterInfo& getEntry(unsigned int index);
 
     static DisaPartyCharacterInfo* begin();
@@ -39,6 +55,11 @@ struct DisaDataCharacterInfo : public PG_DisaDataCharacter { //size 216
     static DisaDataCharacterInfo& addNewEntry();
     static unsigned int getSize();
     static DisaDataCharacterInfo& getEntry(unsigned int index);
+    /**
+    * @brief Index of the first entry with the character id, the same search the game does (for example in 0x004dafc0).
+    * @return std::nullopt when no entry has the id
+    */
+    static std::optional<unsigned int> getIndexById(unsigned short characterId);
 
     static std::vector<DisaDataCharacterInfo>::iterator begin();
     static std::vector<DisaDataCharacterInfo>::iterator end();

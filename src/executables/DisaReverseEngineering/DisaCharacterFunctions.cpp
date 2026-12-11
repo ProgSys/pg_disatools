@@ -67,6 +67,13 @@ DisaDataCharacterInfo& DisaDataCharacterInfo::getEntry(unsigned int index) {
     return gDisaDataCharacterRemap.customData[index];
 }
 
+std::optional<unsigned int> DisaDataCharacterInfo::getIndexById(unsigned short characterId) {
+    const auto& characters = gDisaDataCharacterRemap.customData;
+    auto findIt = std::ranges::find(characters, characterId, &DisaDataCharacterInfo::characterId);
+    if (findIt == characters.end()) return std::nullopt;
+    return static_cast<unsigned int>(std::distance(characters.begin(), findIt));
+}
+
 std::vector<DisaDataCharacterInfo>::iterator DisaDataCharacterInfo::begin() {
     return gDisaDataCharacterRemap.customData.begin();
 }
@@ -153,17 +160,62 @@ std::string DisaPartyCharacterInfo::playerPartyToJson() {
     return j.dump(4);
 }
 
-DisaPartyCharacterInfo& DisaPartyCharacterInfo::addNewEntry() {
+DisaPartyCharacterInfo* DisaPartyCharacterInfo::addNewEntry() {
     unsigned short& unitsOwnedSize = FP::getData<unsigned short>(aUnitsOwned);
-    DisaPartyCharacterInfo* ret = (&FP::getData<DisaPartyCharacterInfo>(0x0061a45c - 0x171 * 4) + unitsOwnedSize);
-    ++unitsOwnedSize;
+    //same full check as FUN_004d3f10, the reserve sits at the end of the same 128 records
+    if (unitsOwnedSize + FP::getData<int16_t>(aUnitsReserve) >= static_cast<int>(partyCapacity)) return nullptr;
+
+    DisaPartyCharacterInfo* ret = begin() + unitsOwnedSize;
     memset((char*)ret, 0, sizeof(DisaPartyCharacterInfo));
     ret->mentorIndex = -1;
-    return *ret;
+    ret->field_0x691 = static_cast<unsigned char>(unitsOwnedSize); //party index, the game sets it on every new unit
+    ++unitsOwnedSize;
+    return ret;
 }
 
-unsigned int DisaPartyCharacterInfo::getSize() {
-    return FP::getData<unsigned short>(aUnitsOwned);
+namespace {
+    /**
+    * @brief Kinds of characters the player names or that get a random name (generics, monsters, prinnies, 2900-2912).
+    * Becomes hasCustomName (0x6b0) via FUN_004dafc0, so a language change (FUN_004cd1b0) keeps their name.
+    * Inlined in FUN_004d3f10 at 0x004D3F38 - 0x004D3F79. Signed compares, except the last range, which is unsigned like the original.
+    */
+    constexpr bool hasCustomNameById(int characterId) {
+        return (characterId >= 0x3e8 && characterId < 0x85c)               // 1000 - 2139
+            || (characterId >= 0x866 && characterId < 0x898)               // 2150 - 2199
+            || (characterId >= 0x8a2 && characterId < 0x8a8)               // 2210 - 2215
+            || !(0xcu < static_cast<unsigned int>(characterId) - 0xb54u);   // 2900 - 2912
+    }
+    static_assert(!hasCustomNameById(999) && hasCustomNameById(1000) && hasCustomNameById(2139) && !hasCustomNameById(2140));
+    static_assert(hasCustomNameById(2150) && hasCustomNameById(2199) && !hasCustomNameById(2200));
+    static_assert(hasCustomNameById(2210) && hasCustomNameById(2215) && !hasCustomNameById(2216));
+    static_assert(!hasCustomNameById(2899) && hasCustomNameById(2900) && hasCustomNameById(2912) && !hasCustomNameById(2913));
+    static_assert(!hasCustomNameById(-1) && !hasCustomNameById(1));
+}
+
+DisaPartyCharacterInfo* DisaPartyCharacterInfo::addNewEntry(unsigned short characterId, unsigned short level) {
+    //Original function: FUN_004d3f10 (__fastcall, ECX = characterId, EDX = level)
+    int16_t& unitsOwned = FP::getData<int16_t>(aUnitsOwned);
+    //reserve is read first like the original, the sum is done in int (movsx both, cmp 0x80)
+    if (static_cast<int>(FP::getData<int16_t>(aUnitsReserve)) + static_cast<int>(unitsOwned) >= static_cast<int>(partyCapacity)) {
+        return nullptr;
+    }
+
+    const std::span<DisaPartyCharacterInfo, partyCapacity> party(begin(), partyCapacity);
+    DisaPartyCharacterInfo* const character = &party[static_cast<int>(unitsOwned)];
+    const int id = static_cast<int>(characterId); //the original works on the full 32 bit ECX
+
+    //FUN_004dafc0(record, characterId, level, param_4 -> 0x692/0x693, hasCustomName -> 0x6b0), caller cleans 0xc bytes.
+    //It memsets the record, sets mentorIndex (0x690) to -1 and 0x691 to 0xff, rolls the stats, picks the name and fills HP/SP.
+    FP::callFastFarA<void>(0x004dafc0, character, id, static_cast<int>(level), 0, hasCustomNameById(id) ? 1 : 0);
+
+    //Party index: the low byte of aUnitsOwned, read again after the call like the original (mov cl, byte ptr [0x65db10])
+    character->field_0x691 = FP::getData<uint8_t>(aUnitsOwned);
+    ++unitsOwned; //inc word ptr [0x65db10], wraps as int16
+    return character;
+}
+
+int16_t DisaPartyCharacterInfo::getSize() {
+    return FP::getData<int16_t>(aUnitsOwned);
 }
 DisaPartyCharacterInfo& DisaPartyCharacterInfo::getEntry(unsigned int index) {
     return *(&FP::getData<DisaPartyCharacterInfo>(0x0061a45c - 0x171 * 4) + index);
