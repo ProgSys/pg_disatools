@@ -1,6 +1,7 @@
 #include "PG_DisaPartyCharacter.h"
 #include <Disa/fileformats/PG_ShiftJisEncoder.h>
 #include <Disa/fileformats/PG_JsonUtil.h>
+#include <Disa/PG_DisaIdentifier.h>
 using namespace PG_JsonUtil;
 
 nlohmann::json  PG_DisaEquippedItem::toJson() const {
@@ -66,6 +67,15 @@ void PG_DisaPartyCharacter::setCustomPortraitId(unsigned short id) {
     memcpy(&portraitImageId, &id, sizeof(short));
     //memcpy(&portraitColor, ((char*)&id) + 1, sizeof(char));
     portraitColor |= 0x80; //add flag bit
+}
+
+void PG_DisaPartyCharacter::setPortraitFromFaceId(unsigned short faceId) {
+    if (PG_DisaIdentifier::isCustomId(faceId)) {
+        setCustomPortraitId(faceId);
+    }
+    else if (faceId > 0) {
+        portraitImageId = static_cast<unsigned char>(faceId); //original face, replaced by a mod or not
+    }
 }
 
 std::string PG_DisaPartyCharacter::toString() const {

@@ -118,9 +118,10 @@ std::vector<unsigned int> PG_DisaModCharactersModel::getIndicesInOrder(const std
 	return indices;
 }
 
-std::pair<bool, unsigned int> PG_DisaModCharactersModel::registerCharacter(unsigned int characterIndex) {
-	if (characterIndex >= m_characters.size()) return { false, 0 };
-	return m_registered.add(RegisteredInfo{ m_characters[characterIndex].identifier, characterIndex });
+std::pair<bool, std::optional<unsigned int>> PG_DisaModCharactersModel::registerCharacter(unsigned int characterIndex) {
+	if (characterIndex >= m_characters.size()) return { false, std::nullopt };
+	auto result = m_registered.add(RegisteredInfo{ m_characters[characterIndex].identifier, characterIndex });
+	return { result.added, result.customIndex };
 }
 
 std::vector<PG_DisaModCharactersModel::Registration> PG_DisaModCharactersModel::resolve(const std::list<PG_DisaModInfo>& modifications,
@@ -132,16 +133,11 @@ std::vector<PG_DisaModCharactersModel::Registration> PG_DisaModCharactersModel::
 		CharacterInfo& c = m_characters[characterIndex];
 		if (!c.identifier || !c.spriteIdentifier) continue;
 
-		if (unsigned short spriteId = spritesModel.findSpriteId(c.spriteIdentifier)) {
-			c.charData.spriteId = spriteId;
-		}
-		else if (c.spriteIdentifier.getNamespace() == "disa") {
-			c.charData.spriteId = c.spriteIdentifier.getNameAsNumber();
-		}
-		else continue;
-
+		//custom id, or the original id for a "disa" sprite whether a mod replaces it or not
+		c.charData.spriteId = spritesModel.findSpriteId(c.spriteIdentifier);
 		if (c.charData.spriteId == 0) continue;
 		auto [added, index] = registerCharacter(characterIndex);
+		if (c.identifier.isCustom() && !index) continue; //can't happen for a valid identifier
 
 		assert(c.skills.size() <= c.charData.skillIds.size());
 		if (!c.skills.empty()) {
@@ -164,7 +160,7 @@ std::vector<PG_DisaModCharactersModel::Registration> PG_DisaModCharactersModel::
 			}
 		}
 
-		c.charData.characterId = c.identifier.isCustom() ? index + PG_DisaIdentifier::customIdStart : c.identifier.getNameAsNumber();
+		c.charData.characterId = c.identifier.isCustom() ? *index + PG_DisaIdentifier::customIdStart : c.identifier.getNameAsNumber();
 		registrations.push_back({ characterIndex, index, added });
 	}
 	return registrations;

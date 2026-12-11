@@ -146,6 +146,11 @@ struct PG_DisaPartyCharacter { //1720 unsigned char
     std::string getTitle() const;
 
     void setCustomPortraitId(unsigned short id);
+    /**
+    * @brief Sets the portrait from the face id of a mod character (PG_DisaModFacesModel::getFaceId).
+    * A custom face id sets the custom portrait, an original face id sets portraitImageId, 0 (no face) changes nothing.
+    */
+    void setPortraitFromFaceId(unsigned short faceId);
 
     std::string toString() const;
     nlohmann::json toJson() const;

@@ -53,7 +53,7 @@ public:
 	void load(PG_DisaModInfo* modInfo, const PG_DisaModLoadInfo& loadInfo);
 	void clear() { m_magic.clear(); }
 
-	/// @returns 0 when unknown
+	/// @returns The custom id (0 when unknown), for a "disa" identifier the original id whether a mod replaces it or not
 	unsigned int getMagicId(const PG_DisaIdentifier& identifier) const { return m_magic.getId(identifier); }
 	/// @returns A "disa" identifier for original ids, an invalid one for unknown custom ids
 	PG_DisaIdentifier getMagicIdentifier(unsigned int id) const;

@@ -39,8 +39,11 @@ void PG_DisaModMagicModel::load(PG_DisaModInfo* modInfo, const PG_DisaModLoadInf
 			OUT_WARNING("Invalid 'scriptIdentifier' in magic \"" << info.identifier.getIdentifier() << "\" in file \"" << loadInfo.file << "\"!");
 		}
 
-		auto [added, index] = m_magic.add(std::move(info));
-		std::next(m_magic.begin(), index)->magicData.id = index;
+		const PG_DisaIdentifier identifier = info.identifier;
+		if (MagicInfo* stored = m_magic.add(std::move(info)).entry) {
+			//custom magic id, or the original id for "disa" magic that replaces an original
+			stored->magicData.id = m_magic.getId(identifier);
+		}
 	}
 }
 

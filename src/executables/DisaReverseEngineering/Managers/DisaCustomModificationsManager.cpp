@@ -161,8 +161,8 @@ void DisaCustomModificationsManager::addCharacterToParty(const PG_DisaIdentifier
 	if (!identifier.isValid()) return;
 	level = glm::clamp<unsigned short>(level, 1, 9999);
 
-	//one id for both kinds, a custom id is registeredIndex + PG_DisaIdentifier::customIdStart
-	const unsigned int characterId = identifier.isCustom() ? getCharactersModel()->getCharacterId(identifier) : identifier.getNameAsNumber();
+	//custom id (registeredIndex + PG_DisaIdentifier::customIdStart) or the original id for "disa" identifiers
+	const unsigned int characterId = getCharactersModel()->getCharacterId(identifier);
 	if (characterId == 0) {
 		OUT_ERROR("Failed to find character with identifier \"" << identifier.getIdentifier() << "\"!");
 		return;
@@ -209,11 +209,9 @@ void DisaCustomModificationsManager::addCharacterToParty(const PG_DisaIdentifier
 		newChar.hasCustomName = modCharacter->recruitmentType != PG_DisaModCharactersModel::CharacterInfo::RecruitmentType_None ? 1 : 0;
 	}
 
-	//0x004dafc0 already picked the original portrait by the sprite id (FUN_0046dc60), only a custom face has to be set
+	//0x004dafc0 already picked the original portrait by the sprite id (FUN_0046dc60), only a face of the mod character changes it
 	if (modCharacter) {
-		if (const unsigned short faceId = getFacesModel()->getFaceId(modCharacter->faceIdentifier); PG_DisaIdentifier::isCustomId(faceId)) {
-			newChar.setCustomPortraitId(faceId);
-		}
+		newChar.setPortraitFromFaceId(getFacesModel()->getFaceId(modCharacter->faceIdentifier));
 	}
 
 	newChar.mentorIndex = mentorIndex;
@@ -302,8 +300,12 @@ void DisaCustomModificationsManager::loadCharactersIntoMemory() {
 		auto& c = charactersModel.getCharacters()[registration.characterIndex];
 
 		if (c.identifier.isCustom()) {
+			if (!registration.registeredIndex) {
+				OUT_ERROR("Custom character \"" << c.identifier << "\" has no registered index! Skipped.");
+				continue;
+			}
 			//the registered index decides the id and the slot behind the original characters
-			const unsigned int targetIndex = originalCharactersSize + registration.registeredIndex;
+			const unsigned int targetIndex = originalCharactersSize + *registration.registeredIndex;
 			if (registration.added) {
 				if (targetIndex != DisaDataCharacterInfo::getSize()) {
 					OUT_WARNING("Custom character \"" << c.identifier << "\" is registered for index " << targetIndex << " of the character data, but the next free index is "

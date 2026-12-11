@@ -36,8 +36,11 @@
 
 /**
 * @brief Table of mod entries that can be found by identifier or by id.
-* @details The id of an entry is its index plus idStart. An entry added with an identifier that is already
-* present replaces the old one and keeps its index, so the last loaded mod wins.
+* @details Only custom entries (namespace other than "disa") get a custom index, in the order they are first added.
+* Their id is the custom index plus idStart, so the custom ids follow each other without gaps.
+* A "disa" entry replaces an original, it is stored and can be found by identifier, but keeps its original id
+* (the name of the identifier as number) and takes no custom index.
+* An entry added with an identifier that is already present replaces the old one and keeps its place, so the last loaded mod wins.
 * @tparam TEntry Needs a default constructor and a PG_DisaIdentifier member named identifier.
 */
 template<typename TEntry>
@@ -45,76 +48,88 @@ class PG_DisaModRegistry {
 public:
 	explicit PG_DisaModRegistry(unsigned int idStart) : m_idStart(idStart) {}
 
-	/**
-	* @returns true when added, false when it replaced an entry or the identifier is invalid, plus the index of the entry
-	*/
-	std::pair<bool, unsigned int> add(TEntry entry) {
-		if (!entry.identifier) return { false, 0 };
+	struct AddResult {
+		bool added = false; //false when it replaced an entry with the same identifier or the identifier is invalid
+		std::optional<unsigned int> customIndex; //id = customIndex + idStart, empty for "disa" entries and invalid identifiers
+		TEntry* entry = nullptr; //the stored entry, nullptr when the identifier is invalid. Valid until the next add or clear.
+	};
+
+	AddResult add(TEntry entry) {
+		if (!entry.identifier) return {};
 		std::string key = entry.identifier.getIdentifier();
 		if (auto findIt = m_mapper.find(key); findIt != m_mapper.end()) {
-			m_entries[findIt->second] = std::move(entry);
-			return { false, findIt->second };
+			TEntry& stored = m_entries[findIt->second.entryIndex];
+			stored = std::move(entry);
+			return { false, findIt->second.customIndex, &stored };
 		}
-		const unsigned int index = static_cast<unsigned int>(m_entries.size());
-		m_mapper.emplace(std::move(key), index);
+
+		Location location{ static_cast<unsigned int>(m_entries.size()), std::nullopt };
+		if (entry.identifier.isCustom()) {
+			location.customIndex = static_cast<unsigned int>(m_customEntries.size());
+			m_customEntries.push_back(location.entryIndex);
+		}
+		m_mapper.emplace(std::move(key), location);
 		m_entries.push_back(std::move(entry));
-		return { true, index };
+		return { true, location.customIndex, &m_entries.back() };
 	}
 
-	/// @returns An empty entry when out of range
-	const TEntry& getByIndex(unsigned int index) const {
-		if (index >= m_entries.size()) return getEmpty();
-		return m_entries[index];
-	}
-
-	/// @returns An empty entry when the id is below idStart or unknown
+	/// @returns An empty entry when the id is no known custom id
 	const TEntry& getById(unsigned int id) const {
-		if (id < m_idStart) return getEmpty();
-		return getByIndex(id - m_idStart);
+		if (!containsId(id)) return getEmpty();
+		return m_entries[m_customEntries[id - m_idStart]];
 	}
 
-	std::optional<unsigned int> findIndex(const PG_DisaIdentifier& identifier) const {
-		if (!identifier) return std::nullopt;
-		auto findIt = m_mapper.find(identifier.getIdentifier());
-		if (findIt == m_mapper.end()) return std::nullopt;
-		return findIt->second;
-	}
-
-	/// @returns nullptr when unknown
+	/// @returns nullptr when unknown, also finds "disa" entries
 	const TEntry* find(const PG_DisaIdentifier& identifier) const {
-		auto index = findIndex(identifier);
-		return index ? &m_entries[*index] : nullptr;
+		if (!identifier) return nullptr;
+		auto findIt = m_mapper.find(identifier.getIdentifier());
+		return findIt != m_mapper.end() ? &m_entries[findIt->second.entryIndex] : nullptr;
 	}
 
-	/// @returns 0 when unknown
+	/**
+	* @returns The custom id for a custom identifier, 0 when it is unknown.
+	* For a "disa" identifier the original id (name as number), whether a mod replaces it or not.
+	*/
 	unsigned int getId(const PG_DisaIdentifier& identifier) const {
-		auto index = findIndex(identifier);
-		return index ? *index + m_idStart : 0;
+		if (!identifier) return 0;
+		if (!identifier.isCustom()) return identifier.getNameAsNumber();
+		auto findIt = m_mapper.find(identifier.getIdentifier());
+		if (findIt == m_mapper.end() || !findIt->second.customIndex) return 0;
+		return *findIt->second.customIndex + m_idStart;
 	}
 
-	bool containsId(unsigned int id) const { return id >= m_idStart && id - m_idStart < m_entries.size(); }
+	/// @returns true for a known custom id
+	bool containsId(unsigned int id) const { return id >= m_idStart && id - m_idStart < m_customEntries.size(); }
 
 	void clear() {
 		m_entries.clear();
 		m_mapper.clear();
+		m_customEntries.clear();
 	}
 
+	/// Number of all entries, "disa" ones included
 	std::size_t size() const { return m_entries.size(); }
 	bool empty() const { return m_entries.empty(); }
 
-	/// Entries may be changed, but never their identifier
+	/// All entries in the order they were first added, "disa" ones included. Entries may be changed, but never their identifier.
 	auto begin() { return m_entries.begin(); }
 	auto end() { return m_entries.end(); }
 	auto begin() const { return m_entries.begin(); }
 	auto end() const { return m_entries.end(); }
 
 private:
+	struct Location {
+		unsigned int entryIndex = 0; //into m_entries
+		std::optional<unsigned int> customIndex; //into m_customEntries, only custom entries
+	};
+
 	static const TEntry& getEmpty() {
 		static const TEntry empty{};
 		return empty;
 	}
 
 	std::vector<TEntry> m_entries;
-	std::map<std::string, unsigned int> m_mapper;
+	std::map<std::string, Location> m_mapper;
+	std::vector<unsigned int> m_customEntries; //custom index -> index into m_entries
 	unsigned int m_idStart;
 };

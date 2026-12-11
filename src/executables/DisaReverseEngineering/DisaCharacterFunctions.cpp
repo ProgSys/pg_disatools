@@ -909,12 +909,7 @@ void FUN_0048dfd0_ProccessAssemblyMenu() {
             if (PG_DisaIdentifier::isCustomId(selectedUnitInfo.characterId)) {
                 const PG_DisaIdentifier identifier = DisaCustomModificationsManager::get()->getCharactersModel()->getCharacterIdentifier(selectedUnitInfo.characterId);
                 auto displayInfo = DisaCustomModificationsManager::get()->getDisplayInfo(identifier);
-                if (PG_DisaIdentifier::isCustomId(displayInfo.faceId)) {
-                    creationCharacter.setCustomPortraitId(displayInfo.faceId);
-                }
-                else {
-                    creationCharacter.portraitImageId = displayInfo.faceId;
-                }
+                creationCharacter.setPortraitFromFaceId(displayInfo.faceId);
             }
             //END custom code
 

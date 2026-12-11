@@ -94,20 +94,22 @@ public:
 
 	struct Registration {
 		unsigned int characterIndex = 0; //index into getCharacters()
-		unsigned int registeredIndex = 0; //custom id = registeredIndex + PG_DisaIdentifier::customIdStart
-		bool added = false; //false when it took over the id of an earlier character with the same identifier
+		/// Only custom characters: custom id = registeredIndex + PG_DisaIdentifier::customIdStart. Empty for "disa" characters.
+		std::optional<unsigned int> registeredIndex;
+		bool added = false; //false when it took over an earlier character with the same identifier
 	};
 
 	/**
 	* @brief Registers every character whose sprite can be found and resolves its sprite, skill and character id.
 	* @details Drops earlier registrations. Characters are registered in the order of getIndicesInOrder, which decides
-	* their ids. A character in the "disa" namespace replaces an original and gets that original id.
+	* their ids. Only custom characters get a registered index, so the custom ids follow each other without gaps.
+	* A character in the "disa" namespace replaces an original and keeps that original id.
 	* @returns The registered characters in registration order.
 	*/
 	std::vector<Registration> resolve(const std::list<PG_DisaModInfo>& modifications, const PG_DisaModSpritesModel& spritesModel,
 		const PG_DisaModMagicModel& magicModel);
 
-	/// @returns 0 when not registered
+	/// @returns The custom id (0 when not registered), for a "disa" identifier the original id whether a mod replaces it or not
 	unsigned int getCharacterId(const PG_DisaIdentifier& identifier) const { return m_registered.getId(identifier); }
 	/// @returns A "disa" identifier for original ids, an invalid one for unknown custom ids
 	PG_DisaIdentifier getCharacterIdentifier(unsigned int id) const;
@@ -122,9 +124,9 @@ private:
 		unsigned int characterIndex = 0;
 	};
 
-	/// @returns true when the id is new, plus the registered index
-	std::pair<bool, unsigned int> registerCharacter(unsigned int characterIndex);
+	/// @returns true when the identifier is new, plus the registered index (empty for "disa" characters)
+	std::pair<bool, std::optional<unsigned int>> registerCharacter(unsigned int characterIndex);
 
 	std::vector<CharacterInfo> m_characters;
-	PG_DisaModRegistry<RegisteredInfo> m_registered{ PG_DisaIdentifier::customIdStart };
+	PG_DisaModRegistry<RegisteredInfo> m_registered{ PG_DisaIdentifier::customIdStart }; //only custom characters get an index, which decides their ids
 };

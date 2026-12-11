@@ -199,7 +199,7 @@ static inline void remapSaveIds(const PG_DataSerializer& metaData, char*& decomp
 
         c.characterId = displayInfo.characterId;
         c.spriteId = displayInfo.spriteId;
-        c.setCustomPortraitId(displayInfo.faceId);
+        c.setPortraitFromFaceId(displayInfo.faceId);
         c.charDatIndex = displayInfo.charDataIndex;
     }
 

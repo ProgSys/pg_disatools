@@ -55,7 +55,7 @@ public:
 
 	/// @returns 0 for an invalid identifier, the prinny sprite when unknown
 	unsigned short getSpriteId(const PG_DisaIdentifier& identifier) const;
-	/// @returns 0 when no mod carries the sprite
+	/// @returns The custom id (0 when no mod carries the sprite), for a "disa" identifier the original id whether a mod replaces it or not
 	unsigned short findSpriteId(const PG_DisaIdentifier& identifier) const { return static_cast<unsigned short>(m_sprites.getId(identifier)); }
 	const SpriteInfo& getSpriteInfo(unsigned int id) const { return m_sprites.getById(id); }
 

@@ -508,7 +508,7 @@ void __fastcall FUN_004d4980_CopyDungeonIntoActive(int chapterId, int mapId, int
            
             //is custom character
             if (displayInfo.spriteId > 0) charInfo.spriteId = displayInfo.spriteId;
-            if (displayInfo.faceId > 0) charInfo.setCustomPortraitId(displayInfo.faceId);
+            charInfo.setPortraitFromFaceId(displayInfo.faceId);
         }
         //END custom code
     }

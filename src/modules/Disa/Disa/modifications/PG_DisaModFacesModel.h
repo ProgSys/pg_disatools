@@ -54,7 +54,7 @@ public:
 	void load(PG_DisaModInfo* modInfo, const PG_DisaModLoadInfo& loadInfo);
 	void clear() { m_faces.clear(); }
 
-	/// @returns 0 when no mod carries the face
+	/// @returns The custom id (0 when no mod carries the face), for a "disa" identifier the original id whether a mod replaces it or not
 	unsigned short getFaceId(const PG_DisaIdentifier& identifier) const { return static_cast<unsigned short>(m_faces.getId(identifier)); }
 	const FaceInfo& getFaceInfo(unsigned int id) const { return m_faces.getById(id); }
 
