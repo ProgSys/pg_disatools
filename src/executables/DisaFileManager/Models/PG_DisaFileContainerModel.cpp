@@ -116,6 +116,8 @@ struct Ownership: public PG_Object {
 	Ownership(const std::shared_ptr<PG_DisaFileContainer>& c) : container(c) {
 		setName("Ownership");
 	}
+	Ownership(std::shared_ptr<PG_DisaChangedContainer>&& c) : container(std::move(c)){
+		setName("Change");
 	}
 	std::shared_ptr<PG_DisaFileInterface> container;
 };

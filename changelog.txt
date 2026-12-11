@@ -634,7 +634,19 @@
 	- Imporved performace in color reduction algorithm
 	- Improved color picker and color table
 	
+===  28.10.2026 - v1.2.1  ===
+ * DisaReverseEngineering v4.4.8 beta
+    - The (progress/hp/exp) bars can now be styled
+ * DisaFileManager v0.7.1 beta
+    - Fixed a crash when reasin invalid .sh file
+ * pg_engine
+    - Apps now sleep when there is now events to process
+	
 ===  09.11.2026 - v1.2.2  ===
  * pg_engine
     - Executables should now launch with dedicated GPU instead of the integrated one
     - An error will be displayed if Open GL version is below 4.5
+	
+===  11.12.2026 - v1.2.3  ===
+  * DisaFileManager v0.7.3 beta
+    - Fixed saving when opening a folder that was edited 
