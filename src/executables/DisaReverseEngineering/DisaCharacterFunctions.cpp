@@ -14,6 +14,7 @@
 #include <Util/PG_StringUtil.h>
 #include <Disa/fileformats/PG_ShiftJisEncoder.h>
 #include <Disa/fileformats/PG_JsonUtil.h>
+#include <Disa/utils/PG_DisaDataRemap.h>
 #include <DisaDataFunctions.h>
 #include <DisaMapFunctions.h>
 #include <Stream/PG_StreamInByteFile.h>
@@ -23,39 +24,12 @@
 
 using namespace PG_JsonUtil;
 
-template<typename T, uint32_t AddressOrgData, uint32_t AddressOrgSize>
-struct DisaDataRemap {
-    std::vector<T> customData;
-    T* originalPtr = nullptr;
-    uint32_t originalSize = 0;
-
-    void peformSteel() {
-        if (!originalPtr) {
-            originalPtr = FP::getData<T*>(AddressOrgData);
-            originalSize = FP::getData<uint32_t>(AddressOrgSize);
-        }
-        customData.clear();
-        customData.reserve(originalSize + 10);
-        auto range = std::ranges::subrange(originalPtr, originalPtr + originalSize);
-        customData.insert(customData.end(), range.begin(), range.end());
-        FP::getData<T*>(AddressOrgData) = customData.data();
-        FP::getData<uint32_t>(AddressOrgSize) = originalSize; //entries added by an earlier steal are gone
-    }
-
-    T& addNewEntry() {
-        T& back = customData.emplace_back();
-        FP::getData<T*>(AddressOrgData) = customData.data();
-        FP::getData<uint32_t>(AddressOrgSize) = customData.size();
-        return back;
-    }
-};
-
-static DisaDataRemap<DisaDataCharacterInfo, 0x005d9cdc, 0x00663ff8> gDisaDataCharacterRemap;
-static DisaDataRemap<DisaDataMagicInfo, 0x0066402c, 0x00664030> gDisaDataMagicRemap;
+static PG_DisaDataRemap<DisaDataCharacterInfo, FP, 0x005d9cdc, 0x00663ff8> gDisaDataCharacterRemap;
+static PG_DisaDataRemap<DisaDataMagicInfo, FP, 0x0066402c, 0x00664030> gDisaDataMagicRemap;
 
 
 void DisaDataCharacterInfo::steal() {
-    gDisaDataCharacterRemap.peformSteel();
+    gDisaDataCharacterRemap.performSteal();
 }
 
 DisaDataCharacterInfo& DisaDataCharacterInfo::addNewEntry() {
@@ -99,7 +73,7 @@ std::string DisaDataCharacterInfo::globalToString() {
 }
 
 void DisaDataMagicInfo::steal() {
-    gDisaDataMagicRemap.peformSteel();
+    gDisaDataMagicRemap.performSteal();
 }
 
 DisaDataMagicInfo& DisaDataMagicInfo::addNewEntry() {
@@ -646,7 +620,7 @@ namespace {
         const auto range = std::ranges::subrange(characters, characters + std::max(FP::getData<int32_t>(0x00663ff8), 0));
         if (auto findIt = std::ranges::find(range, characterId, &DisaDataCharacterInfo::characterId); findIt != range.end()) return findIt;
         return nullptr;  //BEGIN-END custom code 
-        //BUG kept from the original: table[-1], can be unmapped once DisaDataRemap moved the table into a std::vector
+        //BUG kept from the original: table[-1], can be unmapped once PG_DisaDataRemap moved the table into a std::vector
         //return reinterpret_cast<const DisaDataCharacterInfo*>(reinterpret_cast<uintptr_t>(characters) - sizeof(DisaDataCharacterInfo));
     }
 
