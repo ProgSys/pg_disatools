@@ -53,15 +53,15 @@ void PG_DisaDataCharacter::fromJson(const nlohmann::json& j) {
     readFromJson(j, "jumpPower", jumpPower);
     readFromJson(j, "weaponMasteryBaseStats", weaponMasteryBaseStats);
 
-    if (auto findIt = j.find("stats"); findIt != j.end()) {
-        stats.fromJson(*findIt);
+    if (auto findIt = j.find("itemAptitude"); findIt != j.end()) {
+        itemAptitude.fromJson(*findIt);
     }
 
     readFromJson(j, "immunity", immunity);
     readFromJson(j, "characterId", characterId);
     readFromJson(j, "spriteId", spriteId);
-    readFromJson(j, "unknownValue0x58", unknownValue0x58);
-    readFromJson(j, "unknownValue0x60", unknownValue0x60);
+    readFromJson(j, "unknownValue0x5a", unknownValue0x5a);
+    readFromJson(j, "unknownValue0x5c", unknownValue0x5c);
     readFromJson(j, "throwingRange", throwingRange);
     readFromJson(j, "helpID", helpID);
 
@@ -75,12 +75,12 @@ void PG_DisaDataCharacter::fromJson(const nlohmann::json& j) {
     }
     readFromJson(j, "movement", movement);
     readFromJson(j, "movementType", movementType);
-    readFromJson(j, "unknownValue0x77", unknownValue0x77);
-    readFromJson(j, "unknownValue0x79", unknownValue0x79);
-    readFromJson(j, "unknownValue0x7b", unknownValue0x7b);
-    readFromJson(j, "unknownValue0x7d", unknownValue0x7d);
-    readFromJson(j, "unknownValue0x7f", unknownValue0x7f);
-    readFromJson(j, "unknownValue0x81", unknownValue0x81);
+    readFromJson(j, "unknownValue0x78", unknownValue0x78);
+    readFromJson(j, "unknownValue0x7a", unknownValue0x7a);
+    readFromJson(j, "unknownValue0x7c", unknownValue0x7c);
+    readFromJson(j, "unknownValue0x7e", unknownValue0x7e);
+    readFromJson(j, "unknownValue0x80", unknownValue0x80);
+    readFromJson(j, "unknownValue0x82", unknownValue0x82);
     readFromJson(j, "manaCostScale", manaCostScale);
     readFromJson(j, "counter", counter);
 

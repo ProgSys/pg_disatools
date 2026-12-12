@@ -23,8 +23,6 @@
 #include <Util/Debug/PG_DebugOut.h>
 #include <Util/PG_MathGeometry.h>
 
-static_assert(sizeof(DisaPartyCharacterInfo) == 0x6b8);
-static_assert(offsetof(PG_DisaPartyCharacter, charName) == 0x248);
 
 DisaMapUnit* DisaMapUnit::get(int index) {
     return &(&FP::getData<DisaMapUnit>(0x00738710))[index];

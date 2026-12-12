@@ -617,6 +617,17 @@ size_t getShiftJisLength(char* shiftJis) {
 	return count;
 }
 
+void copyShiftJis(const char* source, char* target, uint32_t max) {
+	if (!source || !target) return;
+	for (uint32_t i = 0; i + 1 < max; i += 2) {
+		const char second = source[i + 1];
+		const char first = source[i];
+		target[i + 1] = second;
+		target[i] = first;
+		if (first == '\0' && second == '\0') break;
+	}
+}
+
 size_t getUtf8Length(const std::string& string) {
 	size_t count = 0;
 	if (string.empty()) return count;

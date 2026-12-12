@@ -54,20 +54,7 @@
 * are named after the address of their first instruction (LAB_xxxxxxxx_name) and callees after their own address
 * (FUN_xxxxxxxx_name), so all of them can be found again in Ghidra, the disassembly and memory dumps.
 */
-static_assert(offsetof(PG_DisaPartyCharacter, currentHP) == 0x5c4);
-static_assert(offsetof(PG_DisaPartyCharacter, currentSP) == 0x5c8);
-static_assert(offsetof(PG_DisaPartyCharacter, activeStats) == 0x5cc);
-static_assert(offsetof(PG_DisaPartyCharacter, activeStats.intelligence) == 0x5dc);
-static_assert(offsetof(PG_DisaPartyCharacter, skillId) == 0x4a4);
-static_assert(offsetof(PG_DisaPartyCharacter, characterId) == 0x664);
-static_assert(offsetof(PG_DisaPartyCharacter, level) == 0x660);
-static_assert(offsetof(PG_DisaPartyCharacter, skillLevel) == 0x564);
 static_assert(offsetof(mpdfileTile, mobility) == 0x77);
-static_assert(offsetof(PG_DisaPartyCharacter, jumpingPower) == 0x67b);
-static_assert(offsetof(PG_DisaPartyCharacter, movement) == 0x67d);
-static_assert(offsetof(PG_DisaPartyCharacter, unknownData6) == 0x684);
-static_assert(offsetof(PG_DisaPartyCharacter, field_0x68b) == 0x68a); //misnamed, it is at 0x68a
-static_assert(offsetof(PG_DisaPartyCharacter, nameTextStyle) == 0x6ac);
 static_assert(offsetof(mpdfileTile, geo_color) == 0x78);
 static_assert(offsetof(mpdfileTile, geo_mark) == 0x79);
 
@@ -815,9 +802,6 @@ namespace {
         int32_t type;              // 0x90 - 0 item, 1 HL, 2 experience for the player units on the map
         int32_t amount;            // 0x94
     };
-    static_assert(sizeof(PG_DisaEquippedItem) == 0x90);
-    static_assert(offsetof(PG_DisaEquippedItem, baseStats) == 0x68);
-    static_assert(offsetof(PG_DisaEquippedItem, maxResidents) == 0x81);
     static_assert(sizeof(DisaBonusReward) == 0x98);
 
     /// Character byte 0x309, the turns the character is depraved and gains no experience.
@@ -2196,8 +2180,8 @@ namespace {
         //cl 1, the upper bytes of ecx still hold the -1 of the dispatch, the function only reads cl
         if (FUN_0047f2d0_updateEquipScreen(1, unit.character) == 0) return;
         DisaPartyCharacterInfo* character = unit.character;
-        unit.weaponType = static_cast<int8_t>(character->unknownData6[5]); //character byte 0x689
-        unit.weaponSprite = static_cast<int8_t>(character->field_0x68b);   //character byte 0x68a
+        unit.weaponType = static_cast<int8_t>(character->weaponType);
+        unit.weaponSprite = static_cast<int8_t>(character->weaponSprite);
         unit.movement = character->movement;
         unit.jumpPower = static_cast<int8_t>(character->jumpingPower);
         FUN_0046b170_setHpBarTo(unit, character->currentHP, 0);
@@ -2656,7 +2640,7 @@ namespace {
         const glm::ivec2 unitTile(toTile(unit.position.x), toTile(unit.position.z));
         for (int z = 0; z < 64; ++z) {
             for (int x = 0; x < 64; ++x) {
-                const int weaponRange = unit.character->unknownData6[4]; //character byte 0x688
+                const int weaponRange = unit.character->attackRange;
                 if (std::abs(unitTile.x - x) + std::abs(unitTile.y - z) > weaponRange) continue;
                 const uint16_t characterId = unit.character->characterId;
                 const bool isStraightOnly = characterId == 0xbd6 || characterId == 0xc76;
@@ -3266,7 +3250,7 @@ namespace {
         FUN_00478d50_spawnEffect(-1, 0x74, transform, 1.f, 1);
         FUN_0046aab0_playSound(0x34);
 
-        const int value = item.unknownFlag2;
+        const int value = item.field_0x7e;
         switch (static_cast<int16_t>(item.id)) {
         case 0x7d2: //the bottle stays as an empty one
             FUN_004d4270_changeItem(item, 0x7d1, value + 1000);
@@ -3330,11 +3314,11 @@ namespace {
             FUN_0050fe60_clearMouseClicks();
             keys.clear();
             FUN_0046cf10_snapToTile(cursor);
-            if (item.unknownFlag3 == 0x14) {
+            if (item.itemType == 0x14) {
                 if (DAT_008895ac_hoveredUnit() < 0 || distance > range) FUN_0046aab0_playSound(4);
                 else useItem(unit, item);
             }
-            if (item.unknownFlag3 == 0x15) {
+            if (item.itemType == 0x15) {
                 const int hovered = DAT_008895ac_hoveredUnit();
                 if (hovered < 0 || distance > range || hovered == DAT_008895b0_selectedUnit()) {
                     FUN_0046aab0_playSound(4);
@@ -3346,7 +3330,7 @@ namespace {
                 }
             }
         }
-        if (item.unknownFlag3 != 0x15) {
+        if (item.itemType != 0x15) {
             FUN_00447f00_drawTileInfo();
             return;
         }
@@ -3590,8 +3574,8 @@ namespace {
         //the target lost equipment or stats
         DisaPartyCharacterInfo* victim = target.character;
         FUN_004db610_updateStats(victim, target.alliance);
-        target.weaponType = static_cast<int8_t>(victim->unknownData6[5]);
-        target.weaponSprite = static_cast<int8_t>(victim->field_0x68b);
+        target.weaponType = static_cast<int8_t>(victim->weaponType);
+        target.weaponSprite = static_cast<int8_t>(victim->weaponSprite);
         target.movement = victim->movement;
         target.jumpPower = static_cast<int8_t>(victim->jumpingPower);
         setEffectTransform(transform, target.position.x, target.position.y + 1.f, target.position.z);

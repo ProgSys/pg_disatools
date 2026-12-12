@@ -29,19 +29,19 @@ nlohmann::json  PG_DisaEquippedItem::toJson() const {
 
     j["id"] = id;
     j["level"] = level;
-    j["unknownFlag1"] = unknownFlag1;
+    j["field_0x7c"] = field_0x7c;
     j["rarety"] = rarety;
-    j["unknownFlag2"] = unknownFlag2;
-    j["unknownFlag3"] = unknownFlag3;
+    j["field_0x7e"] = field_0x7e;
+    j["itemType"] = itemType;
 
     j["iconIndex"] = iconIndex;
     j["maxResidents"] = maxResidents;
-    j["unknownFlag5"] = unknownFlag5;
-    j["unknownFlag6"] = unknownFlag6;
+    j["movementBonus"] = movementBonus;
+    j["jumpBonus"] = jumpBonus;
     j["rank"] = rank;
     j["range"] = range;
-    j["unknownFlag7"] = unknownFlag7;
-    j["unknownFlag8"] = unknownFlag8;
+    j["field_0x86"] = field_0x86;
+    j["field_0x87"] = field_0x87;
 
     j["unknownValue0x88"] = unknownValue0x88;
     j["unknownValue0x8C"] = unknownValue0x8C;
@@ -97,24 +97,18 @@ nlohmann::json PG_DisaPartyCharacter::toJson() const {
      j["name"] = getName();
      j["title"] = getTitle();
 
-     std::size_t baseOffset = (std::size_t)this;
-    for (auto& v : unknownData1) {
-        j[std::string("unknownValue") + std::to_string((std::size_t)&v - baseOffset)] = v;
-    }
-
-    j["resPoison"] = resPoison;
-    j["resSleep"] = resSleep;
-    j["resParalyze"] = resParalyze;
-    j["resForget"] = resForget;
-    j["resDeprave"] = resDeprave;
-
-    j["resFire"] = resFire;
-    j["resWind"] = resWind;
-    j["resIce"] = resIce;
-
-    for (auto& v : unknownData2) {
-        j[std::string("unknownValue") + std::to_string((std::size_t)&v - baseOffset) ]= v;
-    }
+    j["specialistBonus"] = specialistBonus;
+    j["resPoison"] = specialistBonus[Specialist_ResPoison];
+    j["resSleep"] = specialistBonus[Specialist_ResSleep];
+    j["resParalyze"] = specialistBonus[Specialist_ResParalyze];
+    j["resForget"] = specialistBonus[Specialist_ResForget];
+    j["resDeprave"] = specialistBonus[Specialist_ResDeprave];
+    j["resFire"] = specialistBonus[Specialist_ResFire];
+    j["resWind"] = specialistBonus[Specialist_ResWind];
+    j["resIce"] = specialistBonus[Specialist_ResIce];
+    j["field_0x304"] = field_0x304;
+    j["field_0x30c"] = field_0x30c;
+    j["field_0x310"] = field_0x310;
 
     j["skillEXP"] = skillEXP;
     j["skillId"] = skillId;
@@ -129,26 +123,26 @@ nlohmann::json PG_DisaPartyCharacter::toJson() const {
 
     j["mana"] = mana;
 
-    for (auto& v : unknownData3) {
-        j[std::string("unknownValue") + std::to_string((std::size_t)&v - baseOffset)] = v;
-    }
-
+    j["bonusStats"] = bonusStats.toJson();
+    j["statGrowthRemainder"] = statGrowthRemainder;
     j["weaponMasteryLevels"] = weaponMasteryLevels;
     j["weaponMasteryBaseStats"] = weaponMasteryBaseStats;
-
-    for (auto& v : unknownData4) {
-        j[std::string("unknownValue") + std::to_string((std::size_t)&v - baseOffset)] = v;
-    }
+    j["statGrowth"] = statGrowth;
 
     j["level"] = level;
-    j["spriteId"] = spriteId;
+    j["field_0x662"] = field_0x662;
     j["characterId"] = characterId;
+    j["spriteId"] = spriteId;
+    j["charDatIndex"] = charDatIndex;
+    j["field_0x66a"] = field_0x66a;
+    j["field_0x66c"] = field_0x66c;
+    j["field_0x66e"] = field_0x66e;
+    j["immunity"] = immunity;
+    j["field_0x672"] = field_0x672;
 
-    for (auto& v : unknownData5) {
-        j[std::string("unknownValue") + std::to_string((std::size_t)&v - baseOffset)] = v;
-    }
-
-    j["unknownStat1"] = unknownStat1;
+    j["baseResFire"] = baseResFire;
+    j["baseResWind"] = baseResWind;
+    j["baseResIce"] = baseResIce;
     j["activeResFire"] = activeResFire;
     j["activeResWind"] = activeResWind;
     j["activeResIce"] = activeResIce;
@@ -159,23 +153,25 @@ nlohmann::json PG_DisaPartyCharacter::toJson() const {
     j["movement"] = movement;
     j["counterBase"] = counterBase;
     j["counter"] = counter;
-    j["unknownStat2"] = unknownStat2;
-    j["unknownStat3"] = unknownStat3;
+    j["field_0x680"] = field_0x680;
+    j["skillCount"] = skillCount;
 
     j["paletteIndex"] = paletteIndex;
     j["learnSpeed"] = learnSpeed;
-
-    for (auto& v : unknownData6) {
-        j[std::string("unknownValue") + std::to_string((std::size_t)&v - baseOffset)] = v;
-    }
-    j["field_0x68b"] = field_0x68b;
+    j["field_0x684"] = field_0x684;
+    j["field_0x686"] = field_0x686;
+    j["movementType"] = movementType;
+    j["attackRange"] = attackRange;
+    j["weaponType"] = weaponType;
+    j["weaponSprite"] = weaponSprite;
     j["portraitImageId"] = portraitImageId;
     j["portraitColor"] = portraitColor;
     j["field_0x68d"] = field_0x68d;
     j["field_0x68e"] = field_0x68e;
+    j["field_0x68f"] = field_0x68f;
     j["mentorIndex"] = mentorIndex;
-    j["field_0x691"] = field_0x691;
-    j["field_0x692"] = field_0x692;
+    j["rosterIndex"] = rosterIndex;
+    j["alliance"] = alliance;
     j["field_0x693"] = field_0x693;
     j["field_0x694"] = field_0x694;
     j["field_0x698"] = field_0x698;

@@ -35,6 +35,11 @@ struct DisaPartyCharacterInfo : public PG_DisaPartyCharacter { //1720 unsigned c
     * are kept at its end, so it is full once aUnitsOwned + stored units reaches 128.
     */
     static DisaPartyCharacterInfo* addNewEntry(unsigned short characterId, unsigned short level);
+    /**
+    * @brief Same as addNewEntry(characterId, level), but builds the record with the game's own FUN_004dafc0 (0x004dafc0).
+    * Reference for the port FUN_004dafc0_buildCharacter.
+    */
+    static DisaPartyCharacterInfo* addNewEntryOriginal(unsigned short characterId, unsigned short level);
     static int16_t getSize();
     static DisaPartyCharacterInfo& getEntry(unsigned int index);
 
@@ -151,3 +156,14 @@ void __stdcall FUN_004cf3c0(); //called once the game has set up its data tables
 * @warning Like the original, an unknown characterId reads the entry before the character table.
 */
 void __fastcall FUN_004cd1b0_refreshNameTexts(uint32_t textStyle);
+
+/**
+* @brief Builds a new unit from the character data: clears the record, rolls the stats, picks the name and portrait.
+* Original function: FUN_004dafc0 (__fastcall, ECX = character, EDX = characterId, stack: level, alliance, hasCustomName, caller cleans).
+* The random calls stay the same: the inline generator on 0x0088AB98, FUN_0046e1a0 and FUN_004dadd0 (random name).
+* FUN_0046dc60 (portrait) and FUN_004db610 (stat recalculation) are called too.
+* @param characterId Searched in the character table, entry 0 is used when it is missing.
+* @param alliance Stored to 0x692 (PG_DisaPartyCharacter::alliance) and 0x693, passed to FUN_004db610. 0 player, the map loader passes the alliance of the MPD actor (FUN_004d30e0 -> FUN_004d3150).
+* @param hasCustomName Stored to 0x6b0 (only the low byte).
+*/
+void FUN_004dafc0_buildCharacter(DisaPartyCharacterInfo* character, int characterId, int level, uint8_t alliance, uint32_t hasCustomName);

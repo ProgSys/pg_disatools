@@ -21,6 +21,7 @@
 #include <vector>
 #include <functional>
 #include <optional>
+#include <cstdint>
 /**
 * @brief Will convert a Shift Jis string to an utf-8 string
 */
@@ -69,6 +70,13 @@ unsigned int indexToShiftJisOffset(const std::string& str, unsigned int index, u
 * @brief Finds the length of the given zero terminated shift jis string
 */
 size_t getShiftJisLength(char* shiftJis);
+/**
+* @brief Copies a shift jis string two bytes at a time, the way the game does it (FUN_004dafc0, FUN_004e3530).
+* Stops after the first pair of two zero bytes (it is copied too) or after max bytes.
+* @details The target is not checked beyond max, the game uses it to copy into fixed size fields that are smaller than max.
+* @param max Maximum number of bytes written, an odd value is rounded down.
+*/
+void copyShiftJis(const char* source, char* target, uint32_t max = 256);
 /**
 * @brief Finds the length of the given uft8 string
 */

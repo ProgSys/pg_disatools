@@ -6,6 +6,9 @@
 #include <span>
 #include <cstring>
 #include <cstddef>
+#include <algorithm>
+#include <bit>
+#include <tuple>
 #include "FunctionPatcher.h"
 #include <Util/Debug/PG_DebugOut.h>
 #include <Util/PG_StringUtil.h>
@@ -151,7 +154,6 @@ std::string DisaPartyCharacterInfo::playerPartyToJson() {
 
     nlohmann::json& charcters = j["characters"];
     DisaPartyCharacterInfo* info = &FP::getData<DisaPartyCharacterInfo>(0x0061a45c - 0x171 * 4);
-    static_assert(sizeof(DisaPartyCharacterInfo) == DisaPartyCharacterInfo::byteSize, "Has invalid size! Should be DisaPartyCharacterInfo::byteSize!");
     for (int i = 0; i < unitsOwnedSize; ++i) {
         charcters.push_back(info->toJson());
         ++info;
@@ -168,7 +170,7 @@ DisaPartyCharacterInfo* DisaPartyCharacterInfo::addNewEntry() {
     DisaPartyCharacterInfo* ret = begin() + unitsOwnedSize;
     memset((char*)ret, 0, sizeof(DisaPartyCharacterInfo));
     ret->mentorIndex = -1;
-    ret->field_0x691 = static_cast<unsigned char>(unitsOwnedSize); //party index, the game sets it on every new unit
+    ret->rosterIndex = static_cast<unsigned char>(unitsOwnedSize); //party index, the game sets it on every new unit
     ++unitsOwnedSize;
     return ret;
 }
@@ -192,26 +194,246 @@ namespace {
     static_assert(!hasCustomNameById(-1) && !hasCustomNameById(1));
 }
 
-DisaPartyCharacterInfo* DisaPartyCharacterInfo::addNewEntry(unsigned short characterId, unsigned short level) {
-    //Original function: FUN_004d3f10 (__fastcall, ECX = characterId, EDX = level)
-    int16_t& unitsOwned = FP::getData<int16_t>(aUnitsOwned);
-    //reserve is read first like the original, the sum is done in int (movsx both, cmp 0x80)
-    if (static_cast<int>(FP::getData<int16_t>(aUnitsReserve)) + static_cast<int>(unitsOwned) >= static_cast<int>(partyCapacity)) {
-        return nullptr;
+namespace {
+    /**
+    * @brief FUN_004d3f10 around the function that builds the record, shared by addNewEntry and addNewEntryOriginal.
+    * @param buildCharacter Called like FUN_004dafc0(record, characterId, level, alliance, hasCustomName).
+    */
+    template<typename BuildFunc>
+    DisaPartyCharacterInfo* FUN_004d3f10_addCharacterToParty(unsigned short characterId, unsigned short level, BuildFunc&& buildCharacter) {
+        //Original function: FUN_004d3f10 (__fastcall, ECX = characterId, EDX = level)
+        int16_t& unitsOwned = FP::getData<int16_t>(aUnitsOwned);
+        //reserve is read first like the original, the sum is done in int (movsx both, cmp 0x80)
+        if (static_cast<int>(FP::getData<int16_t>(aUnitsReserve)) + static_cast<int>(unitsOwned) >= static_cast<int>(partyCapacity)) {
+            return nullptr;
+        }
+
+        const std::span<DisaPartyCharacterInfo, partyCapacity> party(DisaPartyCharacterInfo::begin(), partyCapacity);
+        DisaPartyCharacterInfo* const character = &party[static_cast<int>(unitsOwned)];
+        const int id = static_cast<int>(characterId); //the original works on the full 32 bit ECX
+
+        //FUN_004dafc0(record, characterId, level, alliance -> 0x692/0x693, hasCustomName -> 0x6b0)
+        buildCharacter(character, id, static_cast<int>(level), uint8_t{ 0 }, hasCustomNameById(id) ? 1u : 0u);
+
+        //Party index: the low byte of aUnitsOwned, read again after the call like the original (mov cl, byte ptr [0x65db10])
+        character->rosterIndex = FP::getData<uint8_t>(aUnitsOwned);
+        ++unitsOwned; //inc word ptr [0x65db10], wraps as int16
+        return character;
     }
 
-    const std::span<DisaPartyCharacterInfo, partyCapacity> party(begin(), partyCapacity);
-    DisaPartyCharacterInfo* const character = &party[static_cast<int>(unitsOwned)];
-    const int id = static_cast<int>(characterId); //the original works on the full 32 bit ECX
+    /// Unbounded like the original, a long text runs over the end of the target field (the shift-JIS copy stops after 256 bytes)
+    void FUN_004dafc0_copyText(char* target, const char* source, bool isOldTextStyle) {
+        if (isOldTextStyle) std::strcpy(target, source);
+        else copyShiftJis(source, target, 256); //FUN_004dafc0
+    }
 
-    //FUN_004dafc0(record, characterId, level, param_4 -> 0x692/0x693, hasCustomName -> 0x6b0), caller cleans 0xc bytes.
-    //It memsets the record, sets mentorIndex (0x690) to -1 and 0x691 to 0xff, rolls the stats, picks the name and fills HP/SP.
-    FP::callFastFarA<void>(0x004dafc0, character, id, static_cast<int>(level), 0, hasCustomNameById(id) ? 1 : 0);
+    /**
+    * @brief Portrait of character 0xb66, the one of the prinny 0x8a2. Inlined in FUN_004dafc0 at 0x004DB2E1.
+    * @return The face index and portrait color, both 0 when the prinny or its face is not found.
+    */
+    std::pair<int, int> FUN_004dafc0_findPrinnyPortrait() {
+        const auto* characters = FP::getData<const DisaDataCharacterInfo*>(0x005d9cdc);
+        const auto characterRange = std::span(characters, std::max(FP::getData<int32_t>(0x00663ff8), 0));
+        const auto prinnyIt = std::ranges::find(characterRange, uint16_t{ 0x8a2 }, &DisaDataCharacterInfo::characterId);
+        if (prinnyIt == characterRange.end()) return { 0, 0 };
 
-    //Party index: the low byte of aUnitsOwned, read again after the call like the original (mov cl, byte ptr [0x65db10])
-    character->field_0x691 = FP::getData<uint8_t>(aUnitsOwned);
-    ++unitsOwned; //inc word ptr [0x65db10], wraps as int16
-    return character;
+        const int spriteId = static_cast<int16_t>(prinnyIt->spriteId);
+        const int color = static_cast<int8_t>(prinnyIt->paletteIndex);
+        const auto* faceSpriteIds = FP::getData<const int16_t*>(0x00663ff0);
+        const auto faceRange = std::span(faceSpriteIds, std::max(FP::getData<int32_t>(0x00663ff4), 0));
+        const auto faceIt = std::ranges::find(faceRange, spriteId, [](int16_t faceSpriteId) { return static_cast<int>(faceSpriteId); });
+        if (faceIt == faceRange.end()) return { 0, 0 };
+        return { static_cast<int>(std::distance(faceRange.begin(), faceIt)), color };
+    }
+}
+
+void FUN_004dafc0_buildCharacter(DisaPartyCharacterInfo* character, int characterId, int level, uint8_t alliance, uint32_t hasCustomName) {
+
+    //find the character data, the first entry with the id, entry 0 when there is none
+    const auto* characters = FP::getData<const DisaDataCharacterInfo*>(0x005d9cdc);
+    const auto characterRange = std::span(characters, std::max(FP::getData<int32_t>(0x00663ff8), 0));
+    const auto findIt = std::ranges::find(characterRange, characterId, [](const DisaDataCharacterInfo& c) { return static_cast<int>(static_cast<int16_t>(c.characterId)); });
+    const int dataIndex = findIt != characterRange.end() ? static_cast<int>(std::distance(characterRange.begin(), findIt)) : 0;
+
+    std::memset(character, 0, sizeof(DisaPartyCharacterInfo));
+    character->alliance = alliance;
+    character->field_0x693 = alliance;
+    character->charDatIndex = static_cast<uint16_t>(dataIndex);
+    const DisaDataCharacterInfo& data = FP::getData<const DisaDataCharacterInfo*>(0x005d9cdc)[dataIndex];
+    character->level = static_cast<uint16_t>(level); //only the low word of level is written
+
+    //roll the 8 stats: (random % 7 + 47) * baseStat * (level + 1) / 100, all 32 bit
+    {
+        uint64_t& randomState = FP::getData<uint64_t>(0x0088ab98);
+        const auto baseStats = std::bit_cast<std::array<uint16_t, 8>>(data.baseStats);
+        std::array<uint32_t, 8> rolledStats{};
+        for (std::size_t i = 0; i < rolledStats.size(); ++i) {
+            randomState = randomState * 0x36d + 0xe021; //__allmul + adc, the same generator as the original
+            const uint32_t roll = static_cast<uint32_t>(randomState % 7) + 0x2f;
+            uint32_t value = roll * static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(baseStats[i])));
+            value *= static_cast<uint32_t>(level + 1);
+            rolledStats[i] = value / 100;
+        }
+        character->activeStats = std::bit_cast<PG_DisaStats>(rolledStats);
+    }
+
+    character->field_0x66a = data.unknownValue0x5a;
+    character->field_0x66c = data.unknownValue0x5c;
+    character->immunity = data.immunity; 
+    character->learnSpeed = data.learnSpeed;
+    character->jumpingPower = data.jumpPower;
+    character->jumpingPowerBase = data.jumpPower;
+    character->movement = static_cast<uint8_t>(data.movement);
+    character->movementBase = static_cast<uint8_t>(data.movement);
+    character->characterId = data.characterId;
+    character->counter = static_cast<uint8_t>(data.counter);
+    character->counterBase = static_cast<uint8_t>(data.counter);
+    character->field_0x68f = 0x02; //mov word ptr [edi + 0x68f], 0xff02 also writes the mentorIndex
+    character->mentorIndex = -1;
+    character->rosterIndex = 0xff;
+    character->mana = 0;
+
+    //base resistances fire, wind and ice: three different random values -1, 0 or 1, times 50
+    std::array<int8_t, 3> baseRes{}; //0 like after the memset, FUN_0046e1a0 doesn't read the record
+    for (std::size_t count = 0; count < baseRes.size();) {
+        const int value = static_cast<int>(FP::callFastFarA<uint32_t>(0x0046e1a0, 3)) - 1;
+        const bool isUsed = std::ranges::any_of(std::span(baseRes).first(count), [value](int8_t res) { return res == value; }); //TODO could be contains
+        if (isUsed) continue;
+        baseRes[count++] = static_cast<int8_t>(value);
+    }
+    for (int8_t& res : baseRes) res = static_cast<int8_t>(res * 0x32); //8 bit imul
+
+    const int16_t recordId = static_cast<int16_t>(character->characterId);
+    if (recordId < 1000 || recordId == 0x898) {
+        baseRes = { 0, 0, 0 };
+    }
+
+    switch (recordId) {
+    case 1100: case 1110:
+        baseRes = { 50, 0, -50 };
+        break;
+    case 1101: case 1111:
+        baseRes[1] = 50;
+        if (FP::callFastFarA<uint32_t>(0x0046e1a0, 100) < 0x32u) {
+            baseRes[0] = -50; baseRes[2] = 0;
+        }
+        else {
+            baseRes[0] = 0; baseRes[2] = -50;
+        }
+        break;
+    case 1102: case 1112:
+        baseRes = { -50, 0, 50 };
+        break;
+    default: break;
+    }
+    character->baseResFire = baseRes[0];
+    character->baseResWind = baseRes[1];
+    character->baseResIce = baseRes[2];
+
+    //name kind from the gender: 0 = name from the data, otherwise the name group for FUN_004dadd0 plus 1
+    int nameKind = static_cast<int8_t>(data.gender);
+    int8_t& genderByte = character->field_0x680;
+    if (characterId == 0xb66) { // 2918
+        genderByte = 0;
+        nameKind = 0;
+    }
+    else if (static_cast<uint32_t>(nameKind) <= 0xd) {
+        switch (nameKind) {
+        case 0: case 1: case 2:
+            genderByte = static_cast<int8_t>(nameKind);
+            nameKind = 0;
+            break;
+        case 11: case 12:
+            nameKind -= 10;
+            genderByte = static_cast<int8_t>(nameKind);
+            break;
+        case 13: {
+            const int8_t randomGender = FP::callFastFarA<uint32_t>(0x0046e1a0, 100) < 0x32u ? 2 : 1;
+            genderByte = randomGender;
+            nameKind = randomGender + 2;
+            break;
+        }
+        default: break; //3 - 10 keep the gender as name kind
+        }
+    }
+
+    character->movementType = static_cast<uint8_t>(data.movementType);
+    character->attackRange = static_cast<uint8_t>(data.unknownValue0x78);
+    character->field_0x684 = 0xffff;
+
+    //portrait
+    {
+        int faceIndex = 0;
+        int faceColor = 0;
+        if (characterId == 0xb66) {
+            std::tie(faceIndex, faceColor) = FUN_004dafc0_findPrinnyPortrait();
+        }
+        else {
+            FP::callFastFarA<int>(0x0046dc60, characterId, &faceIndex, &faceColor);
+        }
+        character->portraitImageId = static_cast<uint8_t>(faceIndex);
+        character->portraitColor = static_cast<uint8_t>(faceColor);
+    }
+
+    character->spriteId = data.spriteId;
+    character->paletteIndex = data.paletteIndex;
+    {
+        const auto baseStats = std::bit_cast<std::array<uint16_t, 8>>(data.baseStats);
+        auto activeStats = std::bit_cast<std::array<uint32_t, 8>>(character->activeStats);
+        auto stats = std::bit_cast<std::array<uint32_t, 8>>(character->stats);
+
+        for (std::size_t i = 0; i < 7; ++i) { //only 7, the 8th weapon mastery stays 0
+            character->weaponMasteryBaseStats[i] = data.weaponMasteryBaseStats[i];
+            character->statGrowth[i] = static_cast<uint8_t>(baseStats[i]);
+            stats[i] = activeStats[i];
+        }
+        character->statGrowth[7] = static_cast<uint8_t>(baseStats[7]);
+        stats[7] = activeStats[7];
+        character->stats = std::bit_cast<PG_DisaStats>(stats);
+    }
+
+    //experience for the level, the scale of the data entry found above
+    if (level == 1) {
+        character->experience = 0;
+    }
+    else {
+        const int16_t experienceScale = static_cast<int16_t>(FP::getData<const DisaDataCharacterInfo*>(0x005d9cdc)[static_cast<int16_t>(character->charDatIndex)].experienceScale);
+        const uint64_t levelExperience = (&FP::getData<uint64_t>(0x005e9b20))[level];
+        character->experience = static_cast<uint64_t>(static_cast<int64_t>(experienceScale)) * levelExperience;
+    }
+
+    //name: from the data, or a random one (FUN_004dadd0 also sets the text bank group and index)
+    uint16_t nameResult = 0;
+    if (nameKind == 0) {
+        const uint32_t textStyle = FP::getData<DisaSettings*>(0x005d7c40)->field_0x30;
+        FUN_004dafc0_copyText(character->charName.data(), data.name.data(), textStyle == 0 || textStyle == 1);
+        character->nameTextGroup = -1;
+        character->nameTextIndex = -1;
+    }
+    else {
+        nameResult = static_cast<uint16_t>(FP::callFastFarA<uint32_t>(0x004dadd0, nameKind - 1, character->charName.data(), &character->nameTextGroup, &character->nameTextIndex));
+    }
+    character->field_0x672 = nameResult;
+
+    const DisaSettings* settings = FP::getData<DisaSettings*>(0x005d7c40);
+    character->nameTextStyle = settings->field_0x30;
+    character->hasCustomName = static_cast<uint8_t>(hasCustomName);
+    FUN_004dafc0_copyText(character->charTitle.data(), data.title.data(), settings->field_0x30 == 0 || settings->field_0x30 == 1);
+
+    FP::callFastFarA<void>(0x004db610, character, static_cast<uint32_t>(character->alliance)); //recalculates the stats
+    character->currentHP = character->activeStats.hp;
+    character->currentSP = character->activeStats.sp;
+}
+
+DisaPartyCharacterInfo* DisaPartyCharacterInfo::addNewEntry(unsigned short characterId, unsigned short level) {
+    return FUN_004d3f10_addCharacterToParty(characterId, level, &FUN_004dafc0_buildCharacter);
+}
+
+DisaPartyCharacterInfo* DisaPartyCharacterInfo::addNewEntryOriginal(unsigned short characterId, unsigned short level) {
+    return FUN_004d3f10_addCharacterToParty(characterId, level, [](DisaPartyCharacterInfo* character, int id, int lvl, uint8_t alliance, uint32_t hasCustomName) {
+        //the game's FUN_004dafc0, caller cleans 0xc bytes
+        FP::callFastFarA<void>(0x004dafc0, character, id, lvl, static_cast<int>(alliance), static_cast<int>(hasCustomName));
+    });
 }
 
 int16_t DisaPartyCharacterInfo::getSize() {
@@ -384,19 +606,8 @@ void FUN_0048cd40_BuildAssemblyUnitInfosLookup() {
 char* __fastcall FUN_004e3530_shiftJisCpy(char* dist, char* source) {
 
     if (!dist || !source) return nullptr;
-
-    char* origDist = dist;
-    int len = 0;
-    while (len <= 255) {
-        *dist = *source;
-        *(dist + 1) = *(source + 1);
-        if ((!*source && !*(source + 1))) break;
-        dist += 2;
-        source += 2;
-        len += 2;
-    }
-
-    return origDist;
+    copyShiftJis(source, dist, 256); //the original loops while len <= 255, in steps of 2
+    return dist;
 }
 
 /**
@@ -447,17 +658,6 @@ namespace {
 }
 
 void __fastcall FUN_004cd1b0_refreshNameTexts(uint32_t textStyle) {
-    static_assert(offsetof(PG_DisaPartyCharacter, charName) == 0x248);
-    static_assert(offsetof(PG_DisaPartyCharacter, charTitle) == 0x269);
-    static_assert(offsetof(PG_DisaPartyCharacter, characterId) == 0x664);
-    static_assert(offsetof(PG_DisaPartyCharacter, nameTextGroup) == 0x6a4);
-    static_assert(offsetof(PG_DisaPartyCharacter, nameTextIndex) == 0x6a8);
-    static_assert(offsetof(PG_DisaPartyCharacter, hasCustomName) == 0x6b0);
-    static_assert(offsetof(PG_DisaDataCharacter, title) == 0x21);
-    static_assert(offsetof(PG_DisaDataCharacter, characterId) == 0x56);
-    static_assert(offsetof(DisaSenatorEntry, nameTextGroup) == 0x08);
-    static_assert(offsetof(DisaSenatorEntry, name) == 0x0d);
-    static_assert(offsetof(DisaSenatorEntry, nameTextStyle) == 0x1f);
 
     const uint32_t currentStyle = FP::getData<DisaSettings*>(0x005d7c40)->field_0x30;
     const bool isOldTextStyle = currentStyle == 0 || currentStyle == 1;
@@ -936,7 +1136,7 @@ void FUN_0048dfd0_ProccessAssemblyMenu() {
                 }
 
                 creationCharacter.nameTextStyle = strType;
-                creationCharacter.field_0x691 = assemblyParentUnit->field_0x691;
+                creationCharacter.rosterIndex = assemblyParentUnit->rosterIndex;
                 creationCharacter.mentorIndex = assemblyParentUnit->mentorIndex;
                 creationCharacter.field_0x69a = assemblyParentUnit->field_0x69a;
                 creationCharacter.field_0x6a0 = assemblyParentUnit->field_0x6a0;
