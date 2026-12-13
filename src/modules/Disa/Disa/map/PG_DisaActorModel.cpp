@@ -1,4 +1,5 @@
 #include "PG_DisaActorModel.h"
+#include <utility>
 
 #include <Disa/map/PG_DisaActorListModel.h>
 #include <Disa/PG_DisaMapModel.h>
@@ -190,7 +191,7 @@ PG_Variety PG_DisaActorModel::getData(Identity identity) const {
 		}
 		return std::array<glm::vec3, 4>{glm::vec3(0.f), glm::vec3(0.f), glm::vec3(0.f), glm::vec3(0.f)};
 	} break;
-	case Identity_Facing: return static_cast<char>(getCharacterFacing());
+	case Identity_Facing: return std::to_underlying(getCharacterFacing());
 	case Identity_Rotation: return m_rotation;
 	case Identity_Visible: return m_visible;
 	case Identity_ColorMult: return m_colorMult;

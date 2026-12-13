@@ -137,7 +137,7 @@ void PG_DisaFilterSearchField::buildPopup(PG_GuiPopupInstance* instance) {
 	toggles.reserve(g_fileTypes.size());
 	for (const FilterType& entry : g_fileTypes) {
 		auto* btn = makeButton(std::string("filter") + entry.label, std::string(PG_DisaFileIcon::get(entry.type)), entry.label);
-		btn->setToggled(std::ranges::find(m_fileTypes, entry.type) != m_fileTypes.end());
+		btn->setToggled(std::ranges::contains(m_fileTypes, entry.type));
 		connect(btn, &PG_GuiToggleButton::toggleChanged, this, [this, type = entry.type](bool toggled) {
 			setTypeSelected(type, toggled);
 			});

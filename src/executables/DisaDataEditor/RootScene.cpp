@@ -96,9 +96,8 @@ void RootScene::init() {
 
 bool RootScene::open(const PG_File& file) {
 	if (file.isEmpty()) return false;
-	std::string error;
-	if (!m_model->open(file, error)) {
-		showError("Open failed", error);
+	if (auto result = m_model->open(file); !result) {
+		showError("Open failed", result.error());
 		return false;
 	}
 	rebuildTable();
@@ -111,10 +110,10 @@ std::string RootScene::getTitle() const {
 }
 
 void RootScene::setupToolbar() {
-	auto createButton = [this](const std::string& name, const std::string& icon, const std::string& tooltip) {
+	auto createButton = [this](const std::string& name, const std::string& icon, const std::string& tooltip, const std::string& mat = "M_GuiRoundedRectangleAll5") {
 		auto button = PG_new<PG_GuiButton>(name, glm::vec2(0.0f), glm::vec2(39.f, 30.f), m_toolbarRow);
 		button->setIcon(icon);
-		button->setBackground("M_GuiRoundedRectangleAll5");
+		button->setBackground(mat);
 		button->setTooltipText(tooltip);
 		return button;
 	};
@@ -125,7 +124,7 @@ void RootScene::setupToolbar() {
 		open(PG_FileDialog::open(this, "DAT"));
 	});
 
-	auto saveButton = createButton("saveButton", "I_icon_save", "Save file");
+	auto saveButton = createButton("saveButton", "I_icon_save", "Save file", "M_GuiRoundedRectangleLeft5");
 	connect(saveButton, &PG_GuiButton::clicked, this, [this] {
 		if (!m_model->isOpen()) return;
 		auto* popup = PG_PopUpDialog::createConfirm(m_rootItem, "Save?", "Do you want to save and overwrite \"" + m_model->getFile().getFile() + "\"?");
@@ -135,7 +134,8 @@ void RootScene::setupToolbar() {
 		popup->open();
 	});
 
-	auto saveAsButton = createButton("saveAsButton", "I_icon_saveAs", "Save as");
+	auto saveAsButton = createButton("saveAsButton", "I_icon_saveAs", "Save as", "M_GuiRoundedRectangleRight5");
+	saveAsButton->setLayoutProperty(PG_GuiItem::LayoutProperty_Spacing, 20.f);
 	connect(saveAsButton, &PG_GuiButton::clicked, this, [this] {
 		if (!m_model->isOpen()) return;
 		PG_File file = PG_FileDialog::save(this, "DAT", m_model->getFile().getFile());
@@ -143,7 +143,7 @@ void RootScene::setupToolbar() {
 		if (!m_model->save(file)) showError("Save failed", "Failed to save \"" + file.getPath() + "\"!");
 	});
 
-	auto exportButton = createButton("exportCsvButton", "I_icon_export", "Export as CSV");
+	auto exportButton = createButton("exportCsvButton", "I_icon_export", "Export as CSV", "M_GuiRoundedRectangleLeft5");
 	connect(exportButton, &PG_GuiButton::clicked, this, [this] {
 		if (!m_model->isOpen()) return;
 		PG_File file = PG_FileDialog::save(this, "csv", m_model->getFile().getName() + ".csv");
@@ -151,10 +151,24 @@ void RootScene::setupToolbar() {
 		if (!m_model->exportCSV(file)) showError("Export failed", "Failed to export \"" + file.getPath() + "\"!");
 	});
 
-	const auto updateEnabled = [this, saveButton, saveAsButton, exportButton] {
+	auto importButton = createButton("importCsvButton", "I_icon_import", "Import CSV (UTF-8)", "M_GuiRoundedRectangleRight5");
+	connect(importButton, &PG_GuiButton::clicked, this, [this] {
+		if (!m_model->isOpen()) return;
+		PG_File file = PG_FileDialog::open(this, "csv");
+		if (file.isEmpty()) return;
+		auto result = m_model->importCSV(file);
+		if (!result) {
+			showError("Import failed", result.error());
+			return;
+		}
+		PG_PopUpDialog::createSuccess(m_rootItem, "Import done", *result)->open();
+	});
+
+	const auto updateEnabled = [this, saveButton, saveAsButton, exportButton, importButton] {
 		saveButton->setEnabled(m_model->isOpen() && m_model->isModified());
 		saveAsButton->setEnabled(m_model->isOpen());
 		exportButton->setEnabled(m_model->isOpen());
+		importButton->setEnabled(m_model->isOpen());
 	};
 	connect(m_model, &PG_DisaDataTableModel::fileChanged, this, updateEnabled);
 	connect(m_model, &PG_DisaDataTableModel::modifiedChanged, this, updateEnabled);

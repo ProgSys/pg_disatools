@@ -249,7 +249,7 @@ namespace {
         if ((state == 0 || state == 1 || state == 0x17) && isMoving()) return false;
         constexpr std::array<int32_t, 13> busyStates = {
             0x15, 0x28, 0x87, 200, 0x96, 0xa0, 0x3e9, 0x4b0, 0x4b1, 0x4b2, 11000, 0x2af9, 0x3ea };
-        return std::ranges::find(busyStates, state) == busyStates.end();
+        return !std::ranges::contains(busyStates, state);
     }
 
     /**
@@ -838,7 +838,7 @@ namespace {
         if (DAT_0065db3a_gameMode() != 5 || FP::getData<uint8_t>(0x006e57a8) == 0) return false;
         if (layer != 0 && layer != 1) return false;
         const std::span<const int8_t, 5> rules(&FP::getData<int8_t>(0x006d4ac0) + layer * 5, 5);
-        return std::ranges::find(rules, rule) != rules.end();
+        return std::ranges::contains(rules, rule);
     }
 
     /**
@@ -1749,14 +1749,14 @@ namespace {
         constexpr std::array<int32_t, 7> mouseStates = { 0, 0x3e, 0x1e, 0x82, 0x83, 0x14, 0x16 };
         bool isMousePan = settings->isMouseActive && window[0x305438] == 0 && window[0x30543a] != 0
             && FP::getData<uint8_t>(0x00778dca) != 0 && FP::getData<int32_t>(0x0071fd34) == 0 && DAT_0067726a_isTurningUnit() == 0
-            && std::ranges::find(mouseStates, state) != mouseStates.end();
+            && std::ranges::contains(mouseStates, state);
         //BEGIN custom code
         //the held middle button pans too, 0x40000000 is its bit in the held buttons like FUN_0050fad0 reads its click
         if (ImprovedMouse::isEnabled() && !isMousePan) {
             const bool isMiddleHeld = (FP::getData<uint32_t>(0x00701c50) & 0x40000000) != 0;
             isMousePan = settings->isMouseActive && window[0x305438] == 0 && window[0x30543a] != 0 && isMiddleHeld
                 && FP::getData<int32_t>(0x0071fd34) == 0 && DAT_0067726a_isTurningUnit() == 0
-                && std::ranges::find(mouseStates, state) != mouseStates.end();
+                && std::ranges::contains(mouseStates, state);
         }
         //END custom code
 
@@ -5756,7 +5756,7 @@ namespace {
             return;
         }
         constexpr std::array<int32_t, 5> busyStates = { 200, 0x28, 0x96, 0xa0, 0x50 };
-        if (state >= 500 || std::ranges::find(busyStates, state) != busyStates.end()) return;
+        if (state >= 500 || std::ranges::contains(busyStates, state)) return;
         //DAT_0065db3f, the alliance to defeat: 0 alliance 1, 1 alliance 3
         const uint8_t targetAlliance = FP::getData<uint8_t>(0x0065db3f);
         if ((alive[1] == 0 && targetAlliance == 0) || (alive[3] == 0 && targetAlliance == 1)) FUN_00446e20(0, 0);

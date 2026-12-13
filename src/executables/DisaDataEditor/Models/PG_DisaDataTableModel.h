@@ -33,6 +33,7 @@
 #include <Util/PG_File.h>
 #include <Util/PG_Dir.h>
 #include <glm/glm.hpp>
+#include <expected>
 #include <optional>
 #include <string>
 #include <vector>
@@ -65,11 +66,20 @@ public:
 
 	/**
 	* @brief Opens the given .DAT file, the definition is looked up by its name.
-	* @param errorOut Is set to a message for the user when it fails.
+	* @returns A message for the user when it fails.
 	*/
-	bool open(const PG_File& file, std::string& errorOut);
+	std::expected<void, std::string> open(const PG_File& file);
 	bool save(const PG_File& file);
 	bool exportCSV(const PG_File& file) const;
+	/**
+	* @brief Imports a UTF-8 CSV file, its first line names the columns.
+	* @details CSV columns are matched to the table columns by name, ignoring case and order. The n-th CSV row
+	* replaces the n-th table row, rows beyond the CSV are removed and missing ones are added.
+	* Table columns that are not in the CSV keep their values, new rows get the default there.
+	* Nothing is changed when it fails.
+	* @returns A short description of what was imported, or a message for the user when it fails.
+	*/
+	std::expected<std::string, std::string> importCSV(const PG_File& file);
 
 	inline const PG_File& getFile() const { return m_file; }
 	inline bool isOpen() const { return !m_def.header.empty(); }
@@ -106,6 +116,8 @@ private:
 	};
 	using Row = std::vector<Cell>; /// One cell per row format, also the ZERO ones
 
+	/// A row with zero for numbers and empty everything else
+	Row makeDefaultRow() const;
 	const PG_DefDefinition::RowFormat* getFormat(std::size_t column) const;
 	/// nullptr when the column has no format
 	const Cell* getCell(std::size_t row, std::size_t column) const;

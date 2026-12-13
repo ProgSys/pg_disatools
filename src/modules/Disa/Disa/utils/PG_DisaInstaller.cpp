@@ -262,16 +262,16 @@ std::string PG_DisaInstaller::execInstall(PG_File exePath, bool doUnzip) {
 		if (exe.isEmpty()) return;
 		unsigned int address = addressU;
 		auto data = PG_StringUtil::hexToData(hex);
-		if (data.empty()) return;
+		if (!data) return;
 
 		unsigned int headerAddress = exe.dosHeader.size() + exe.dosStub.size() + sizeof(NtHeaderStup);
-		if (headerAddress <= address && (address + data.size()) < headerAddress + exe.ntHeaderRest.size()) {
-			memcpy(exe.ntHeaderRest.data() + (address - headerAddress), data.data(), data.size());
+		if (headerAddress <= address && (address + data->size()) < headerAddress + exe.ntHeaderRest.size()) {
+			memcpy(exe.ntHeaderRest.data() + (address - headerAddress), data->data(), data->size());
 			return;
 		}
 
-		if (exe.inbetweenAddress <= address && (address + data.size()) < exe.inbetweenAddress + exe.inbetween.size()) {
-			memcpy(exe.inbetween.data() + (address - exe.inbetweenAddress), data.data(), data.size());
+		if (exe.inbetweenAddress <= address && (address + data->size()) < exe.inbetweenAddress + exe.inbetween.size()) {
+			memcpy(exe.inbetween.data() + (address - exe.inbetweenAddress), data->data(), data->size());
 			return;
 		}
 		});
@@ -285,9 +285,9 @@ std::string PG_DisaInstaller::execInstall(PG_File exePath, bool doUnzip) {
 	installScript.getContext().add("addtoend", [&exe](const std::string& hex) {
 		if (exe.isEmpty()) return;
 		auto data = PG_StringUtil::hexToData(hex);
-		if (data.empty()) return;
+		if (!data) return;
 
-		exe.dataAfter.insert(exe.dataAfter.end(), data.begin(), data.end());
+		exe.dataAfter.insert(exe.dataAfter.end(), data->begin(), data->end());
 		});
 
 	installScript.getContext().add("addzerotoend", [&exe](int size) {

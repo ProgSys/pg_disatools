@@ -85,8 +85,8 @@ void PG_DisaAssetsListItem::setLocation(const PG_ListModelLocation& location) {
 }
 
 void PG_DisaAssetsListItem::update(const PG_ListModelLocation& location, const PG_IdentitySet& identities) {
-	const bool hasItem = identities.count(PG_Identity_Item) != 0 || m_location != location;
-	if (hasItem || identities.count(PG_Identity_Location)) {
+	const bool hasItem = identities.contains(PG_Identity_Item) || m_location != location;
+	if (hasItem || identities.contains(PG_Identity_Location)) {
 		m_location = location;
 		m_topBtn->setText(std::to_string(location.getIndex()));
 	}

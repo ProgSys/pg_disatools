@@ -4,6 +4,7 @@
 #include <Stream/PG_StreamInByteFile.h>
 #include <Disa/fileformats/PG_ShiftJisEncoder.h>
 #include <Util/PG_StringUtil.h>
+#include <Util/PG_Utf8.h>
 #include <Util/Debug/PG_DebugOut.h>
 
 #include <cstdint>
@@ -78,49 +79,27 @@ namespace {
 	std::string utf16ToUtf8(const std::string& utf16) {
 		std::string out;
 		for (std::size_t i = 0; i + 1 < utf16.size(); i += 2) {
-			uint32_t c = (unsigned char)utf16[i] | ((unsigned char)utf16[i + 1] << 8);
+			char32_t c = (unsigned char)utf16[i] | ((unsigned char)utf16[i + 1] << 8);
 			if (c >= 0xD800 && c <= 0xDBFF && i + 3 < utf16.size()) {
-				const uint32_t low = (unsigned char)utf16[i + 2] | ((unsigned char)utf16[i + 3] << 8);
-				c = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00);
-				i += 2;
+				const char32_t low = (unsigned char)utf16[i + 2] | ((unsigned char)utf16[i + 3] << 8);
+				if (low >= 0xDC00 && low <= 0xDFFF) {
+					c = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00);
+					i += 2;
+				}
 			}
-			if (c < 0x80) out.push_back(char(c));
-			else if (c < 0x800) {
-				out.push_back(char(0xC0 | (c >> 6)));
-				out.push_back(char(0x80 | (c & 0x3F)));
-			}
-			else if (c < 0x10000) {
-				out.push_back(char(0xE0 | (c >> 12)));
-				out.push_back(char(0x80 | ((c >> 6) & 0x3F)));
-				out.push_back(char(0x80 | (c & 0x3F)));
-			}
-			else {
-				out.push_back(char(0xF0 | (c >> 18)));
-				out.push_back(char(0x80 | ((c >> 12) & 0x3F)));
-				out.push_back(char(0x80 | ((c >> 6) & 0x3F)));
-				out.push_back(char(0x80 | (c & 0x3F)));
-			}
+			PG_Utf8::append(out, c); //a lone surrogate becomes U+FFFD
 		}
 		return out;
 	}
 
 	std::string utf8ToUtf16(const std::string& utf8) {
 		std::string out;
-		const auto push = [&out](uint32_t c) {
+		const auto push = [&out](char32_t c) {
 			out.push_back(char(c & 0xFF));
 			out.push_back(char((c >> 8) & 0xFF));
 		};
 		for (std::size_t i = 0; i < utf8.size();) {
-			const unsigned char c = utf8[i];
-			uint32_t code = c;
-			std::size_t length = 1;
-			if (c >= 0xF0) { code = c & 0x07; length = 4; }
-			else if (c >= 0xE0) { code = c & 0x0F; length = 3; }
-			else if (c >= 0xC0) { code = c & 0x1F; length = 2; }
-			for (std::size_t a = 1; a < length && i + a < utf8.size(); ++a)
-				code = (code << 6) | (utf8[i + a] & 0x3F);
-			i += length;
-
+			char32_t code = PG_Utf8::decode(utf8, i);
 			if (code >= 0x10000) {
 				code -= 0x10000;
 				push(0xD800 + (code >> 10));
@@ -129,29 +108,6 @@ namespace {
 			else push(code);
 		}
 		return out;
-	}
-
-	std::string toHex(const std::string& bytes) {
-		constexpr char digits[] = "0123456789abcdef";
-		std::string out;
-		out.reserve(bytes.size() * 2);
-		for (unsigned char c : bytes) {
-			out.push_back(digits[c >> 4]);
-			out.push_back(digits[c & 0xF]);
-		}
-		return out;
-	}
-
-	bool fromHex(const std::string& hex, std::string& bytesOut) {
-		if (hex.size() % 2 != 0) return false;
-		bytesOut.clear();
-		for (std::size_t i = 0; i < hex.size(); i += 2) {
-			unsigned int value = 0;
-			auto result = std::from_chars(hex.data() + i, hex.data() + i + 2, value, 16);
-			if (result.ec != std::errc() || result.ptr != hex.data() + i + 2) return false;
-			bytesOut.push_back(char(value));
-		}
-		return true;
 	}
 
 	/// Reads the length prefix of a dynamic string or returns the fixed size
@@ -215,7 +171,7 @@ namespace {
 			std::size_t size = 0;
 			std::string bytes;
 			if (!readStringSize(format, reader, size) || !reader.read(bytes, size)) return false;
-			out = toHex(bytes);
+			out = PG_StringUtil::toHex(bytes); //upper case, like toHexSanitized gives it
 			return true;
 		}
 		default: return false;
@@ -260,8 +216,9 @@ namespace {
 			writeString(format, out, std::move(utf16));
 		}break;
 		case RowFormat::HEX: {
+			//the text was sanitized by validate, so it is plain hex digits
 			std::string bytes;
-			fromHex(value, bytes);
+			if (auto data = PG_StringUtil::hexToData(value)) bytes.assign(data->begin(), data->end());
 			writeString(format, out, std::move(bytes));
 		}break;
 		default: break;
@@ -277,6 +234,84 @@ namespace {
 		}
 		out.push_back('"');
 		return out;
+	}
+
+	/// Spreadsheets in some locales use ';' or tabs, the one used most in the first line outside of quotes wins
+	char detectCsvSeparator(const std::string& text) {
+		std::size_t commas = 0, semicolons = 0, tabs = 0;
+		bool inQuotes = false;
+		for (char c : text) {
+			if (c == '"') inQuotes = !inQuotes;
+			else if (inQuotes) continue;
+			else if (c == '\n' || c == '\r') break;
+			else if (c == ',') ++commas;
+			else if (c == ';') ++semicolons;
+			else if (c == '\t') ++tabs;
+		}
+		if (semicolons > commas && semicolons >= tabs) return ';';
+		if (tabs > commas && tabs > semicolons) return '\t';
+		return ',';
+	}
+
+	/// RFC 4180, quoted fields may hold separators, quotes as "" and line breaks. Empty lines are skipped.
+	std::vector<std::vector<std::string>> parseCsv(const std::string& text, char separator) {
+		std::vector<std::vector<std::string>> rows;
+		std::vector<std::string> row;
+		std::string field;
+		bool inQuotes = false;
+		bool lineHasContent = false;
+
+		const auto endLine = [&] {
+			if (lineHasContent) {
+				row.push_back(std::move(field));
+				rows.push_back(std::move(row));
+			}
+			row.clear();
+			field.clear();
+			lineHasContent = false;
+		};
+
+		for (std::size_t i = 0; i < text.size(); ++i) {
+			const char c = text[i];
+			if (inQuotes) {
+				if (c != '"') field.push_back(c);
+				else if (i + 1 < text.size() && text[i + 1] == '"') {
+					field.push_back('"');
+					++i;
+				}
+				else inQuotes = false;
+				continue;
+			}
+
+			if (c == '"') {
+				inQuotes = true;
+				lineHasContent = true;
+			}
+			else if (c == separator) {
+				row.push_back(std::move(field));
+				field.clear();
+				lineHasContent = true;
+			}
+			else if (c == '\r' || c == '\n') {
+				if (c == '\r' && i + 1 < text.size() && text[i + 1] == '\n') ++i;
+				endLine();
+			}
+			else {
+				field.push_back(c);
+				lineHasContent = true;
+			}
+		}
+		endLine();
+		return rows;
+	}
+
+	std::string formatTypeName(const RowFormat& format) {
+		switch (format.type) {
+		case RowFormat::INT: return "a signed " + std::to_string(numberByteSize(format) * 8) + " bit number";
+		case RowFormat::UINT: return "an unsigned " + std::to_string(numberByteSize(format) * 8) + " bit number";
+		case RowFormat::HEX: return "hex bytes";
+		default: return "text";
+		}
 	}
 }
 
@@ -302,40 +337,35 @@ PG_File PG_DisaDataTableModel::findDefFile(const PG_File& dataFile) {
 	return found;
 }
 
-bool PG_DisaDataTableModel::open(const PG_File& file, std::string& errorOut) {
+std::expected<void, std::string> PG_DisaDataTableModel::open(const PG_File& file) {
 	const PG_File defFile = findDefFile(file);
 	if (defFile.isEmpty()) {
-		errorOut = "There is no definition for \"" + file.getFile() + "\". The file name must start with the name of a definition in \""
-			+ getDefDir().getDir() + "\"!";
-		return false;
+		return std::unexpected("There is no definition for \"" + file.getFile() + "\". The file name must start with the name of a definition in \""
+			+ getDefDir().getDir() + "\"!");
 	}
 
 	PG_Def def;
 	{
 		PG::STREAM::InByteFile defReader(defFile);
 		if (!defReader.isOpen()) {
-			errorOut = "Failed to open definition \"" + defFile.getPath() + "\"!";
-			return false;
+			return std::unexpected("Failed to open definition \"" + defFile.getPath() + "\"!");
 		}
 		try {
 			def = PG_Def::parse(&defReader);
 		}
 		catch (const std::exception& e) {
-			errorOut = "Failed to parse definition \"" + defFile.getFile() + "\": " + e.what();
-			return false;
+			return std::unexpected("Failed to parse definition \"" + defFile.getFile() + "\": " + e.what());
 		}
 	}
 	if (def.header.empty() || def.formats.empty()) {
-		errorOut = "The definition \"" + defFile.getFile() + "\" has no columns or no row format!";
-		return false;
+		return std::unexpected("The definition \"" + defFile.getFile() + "\" has no columns or no row format!");
 	}
 
 	std::vector<char> data;
 	{
 		std::ifstream stream(file.getPath(), std::ios::binary);
 		if (!stream) {
-			errorOut = "Failed to open \"" + file.getPath() + "\"!";
-			return false;
+			return std::unexpected("Failed to open \"" + file.getPath() + "\"!");
 		}
 		data.assign(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
 	}
@@ -347,14 +377,12 @@ bool PG_DisaDataTableModel::open(const PG_File& file, std::string& errorOut) {
 	for (const HeaderFormat& format : def.headerFormats) {
 		std::string value;
 		if (!readCell(format.format, reader, value)) {
-			errorOut = "The file is too small for the header of \"" + defFile.getFile() + "\"!";
-			return false;
+			return std::unexpected("The file is too small for the header of \"" + defFile.getFile() + "\"!");
 		}
 		if (format.headerType == HeaderFormat::ROW_SIZE && format.format.type != RowFormat::ZERO) {
 			const std::size_t count = std::stoull(value);
 			if (hasRowCount && count != rowCount) {
-				errorOut = "The row counters in the header don't match (" + std::to_string(rowCount) + " != " + value + ")!";
-				return false;
+				return std::unexpected("The row counters in the header don't match (" + std::to_string(rowCount) + " != " + value + ")!");
 			}
 			rowCount = count;
 			hasRowCount = true;
@@ -363,8 +391,7 @@ bool PG_DisaDataTableModel::open(const PG_File& file, std::string& errorOut) {
 	}
 
 	if (rowCount > g_maxRows) {
-		errorOut = "The file claims to have " + std::to_string(rowCount) + " rows, that is too many! Is it the right definition?";
-		return false;
+		return std::unexpected("The file claims to have " + std::to_string(rowCount) + " rows, that is too many! Is it the right definition?");
 	}
 
 	std::vector<Row> rows(rowCount);
@@ -372,8 +399,7 @@ bool PG_DisaDataTableModel::open(const PG_File& file, std::string& errorOut) {
 		for (const RowFormat& format : def.formats) {
 			Cell& cell = row.emplace_back();
 			if (!readCell(format, reader, cell.text, &cell.raw)) {
-				errorOut = "The file ended before all " + std::to_string(rowCount) + " rows were read! Is it the right definition?";
-				return false;
+				return std::unexpected("The file ended before all " + std::to_string(rowCount) + " rows were read! Is it the right definition?");
 			}
 		}
 	}
@@ -400,7 +426,7 @@ bool PG_DisaDataTableModel::open(const PG_File& file, std::string& errorOut) {
 	emit sizeChanged();
 	emit fileChanged();
 	emit modifiedChanged();
-	return true;
+	return {};
 }
 
 bool PG_DisaDataTableModel::save(const PG_File& file) {
@@ -454,6 +480,124 @@ bool PG_DisaDataTableModel::exportCSV(const PG_File& file) const {
 	return bool(stream);
 }
 
+std::expected<std::string, std::string> PG_DisaDataTableModel::importCSV(const PG_File& file) {
+	if (!isOpen()) return std::unexpected("No file is open!");
+	if (file.isEmpty()) return std::unexpected("No file was given!");
+
+	std::string text;
+	{
+		std::ifstream stream(file.getPath(), std::ios::binary);
+		if (!stream) {
+			return std::unexpected("Failed to open \"" + file.getPath() + "\"!");
+		}
+		text.assign(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
+	}
+	if (text.starts_with("\xEF\xBB\xBF")) text.erase(0, 3);
+	if (!PG_Utf8::isValid(text)) {
+		return std::unexpected("\"" + file.getFile() + "\" is not UTF-8 encoded! Please save it as \"CSV UTF-8\".");
+	}
+
+	const auto csv = parseCsv(text, detectCsvSeparator(text));
+	if (csv.empty()) {
+		return std::unexpected("\"" + file.getFile() + "\" is empty!");
+	}
+
+	//table column -> csv column, or -1 when it isn't imported
+	const std::vector<std::string>& csvHeader = csv.front();
+	std::vector<int> csvColumnOf(getColumnCount(), -1);
+	std::vector<bool> csvColumnUsed(csvHeader.size(), false);
+	std::vector<std::string> skippedNoEdit;
+	std::size_t importedColumns = 0;
+	for (std::size_t c = 0; c < getColumnCount(); ++c) {
+		const std::string name = getColumnName(c);
+		for (std::size_t i = 0; i < csvHeader.size(); ++i) {
+			std::string csvName = csvHeader[i];
+			PG_StringUtil::trim(csvName);
+			if (csvColumnUsed[i] || !PG_StringUtil::isEqualCaseless(csvName, name)) continue;
+			csvColumnUsed[i] = true;
+			if (isEditable(c)) {
+				csvColumnOf[c] = int(i);
+				++importedColumns;
+			}
+			else skippedNoEdit.push_back(name);
+			break;
+		}
+	}
+	if (importedColumns == 0) {
+		return std::unexpected("None of the CSV columns match an editable column of the table! The first line must hold the column names.");
+	}
+
+	const std::size_t rowCount = csv.size() - 1;
+	if (rowCount > g_maxRows) {
+		return std::unexpected("The CSV has " + std::to_string(rowCount) + " rows, at most " + std::to_string(g_maxRows) + " are allowed!");
+	}
+
+	std::vector<Row> rows;
+	rows.reserve(rowCount);
+	for (std::size_t r = 0; r < rowCount; ++r) {
+		const std::vector<std::string>& csvRow = csv[r + 1];
+		const bool isNew = r >= m_rows.size();
+		Row& row = rows.emplace_back(isNew ? makeDefaultRow() : m_rows[r]);
+
+		for (std::size_t c = 0; c < getColumnCount(); ++c) {
+			if (!getFormat(c)) continue;
+			Cell& cell = row[m_def.header[c].formatIndex];
+			const int csvColumn = csvColumnOf[c];
+
+			//new rows continue the counting of index columns that are not imported
+			if (isNew && r > 0 && m_def.header[c].type == ColumnFormat::INDEX && (csvColumn < 0 || std::size_t(csvColumn) >= csvRow.size())) {
+				const std::string& previous = rows[r - 1][m_def.header[c].formatIndex].text;
+				long long value = 0;
+				std::from_chars(previous.data(), previous.data() + previous.size(), value);
+				std::string next = std::to_string(value + 1);
+				if (validate(*getFormat(c), next)) cell.text = std::move(next);
+				continue;
+			}
+			if (csvColumn < 0 || std::size_t(csvColumn) >= csvRow.size()) continue;
+
+			const RowFormat& format = *getFormat(c);
+			std::string value = csvRow[csvColumn];
+			PG_StringUtil::trim(value);
+			//an empty number is treated like a missing value
+			if (value.empty() && (format.type == RowFormat::INT || format.type == RowFormat::UINT)) continue;
+			if (!validate(format, value)) {
+				return std::unexpected("Row " + std::to_string(r + 1) + ", column \"" + getColumnName(c) + "\": \"" + csvRow[csvColumn]
+					+ "\" is not valid, it must be " + formatTypeName(format) + "!");
+			}
+			if (value != cell.text) {
+				cell.text = std::move(value);
+				cell.raw.reset();
+			}
+		}
+	}
+
+	std::vector<std::string> ignored;
+	for (std::size_t i = 0; i < csvHeader.size(); ++i) {
+		if (!csvColumnUsed[i]) ignored.push_back(csvHeader[i]);
+	}
+
+	if (!m_rows.empty()) {
+		const std::size_t oldSize = m_rows.size();
+		m_rows.clear();
+		emit itemsRemoved(0, oldSize - 1);
+	}
+	m_rows = std::move(rows);
+	if (!m_rows.empty()) emit itemsAdded(0, m_rows.size() - 1);
+	emit sizeChanged();
+	setModified(true);
+
+	const auto join = [](const std::vector<std::string>& names) {
+		std::string out;
+		for (const std::string& name : names) out += (out.empty() ? "\"" : ", \"") + name + "\"";
+		return out;
+	};
+	std::string summary = "Imported " + std::to_string(importedColumns) + " of " + std::to_string(getColumnCount()) + " columns into "
+		+ std::to_string(m_rows.size()) + " rows.";
+	if (!skippedNoEdit.empty()) summary += "\nNot editable, so skipped: " + join(skippedNoEdit);
+	if (!ignored.empty()) summary += "\nUnknown CSV columns: " + join(ignored);
+	return summary;
+}
+
 std::string PG_DisaDataTableModel::getColumnName(std::size_t column) const {
 	if (column >= m_def.header.size()) return {};
 	std::string name = m_def.header[column].name;
@@ -490,13 +634,7 @@ void PG_DisaDataTableModel::insertRow(std::size_t at) {
 	if (!isOpen() || m_rows.size() >= g_maxRows) return;
 	at = std::min(at, m_rows.size());
 
-	Row row;
-	if (m_rows.empty()) {
-		for (const RowFormat& format : m_def.formats) {
-			row.push_back(Cell{ format.type == RowFormat::INT || format.type == RowFormat::UINT ? "0" : "" });
-		}
-	}
-	else row = m_rows[std::min(at, m_rows.size() - 1)];
+	Row row = m_rows.empty() ? makeDefaultRow() : m_rows[std::min(at, m_rows.size() - 1)];
 
 	m_rows.insert(m_rows.begin() + at, std::move(row));
 	emit itemsAdded(at, at);
@@ -589,6 +727,14 @@ void PG_DisaDataTableModel::setData(PG_Index index, const PG_Variety& data, Iden
 	emit itemsChanged(row, row, { PG_Identity_Text });
 }
 
+PG_DisaDataTableModel::Row PG_DisaDataTableModel::makeDefaultRow() const {
+	Row row;
+	for (const RowFormat& format : m_def.formats) {
+		row.push_back(Cell{ format.type == RowFormat::INT || format.type == RowFormat::UINT ? "0" : "" });
+	}
+	return row;
+}
+
 const RowFormat* PG_DisaDataTableModel::getFormat(std::size_t column) const {
 	if (column >= m_def.header.size()) return nullptr;
 	const int formatIndex = m_def.header[column].formatIndex;
@@ -666,10 +812,11 @@ bool PG_DisaDataTableModel::validate(const RowFormat& format, std::string& value
 		return true;
 	}
 	case RowFormat::HEX: {
-		PG_StringUtil::toLower(value);
-		std::string bytes;
-		if (!fromHex(value, bytes)) return false;
-		return format.dynamicLength || bytes.size() <= format.byteSize;
+		//accepts spaces, 0x and commands like u2(258), so pasted hex works too
+		auto hex = PG_StringUtil::toHexSanitized(value, true);
+		if (!hex || (!format.dynamicLength && hex->size() / 2 > format.byteSize)) return false;
+		value = std::move(*hex);
+		return true;
 	}
 	default: return false;
 	}

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Disa/fileformats/PG_ZIP.h>
+#include <utility>
 #include <Disa/models/PG_CustomCampaignsModel.h>
 #include <Models/PG_UiStateBaseModel.h>
 #include <Resources/PG_Texture.h>
@@ -36,7 +37,7 @@ public:
 	SubUiState getSubUiState() const { return m_subUiState; }
 	void setSubUiState(SubUiState state);
 
-	int getSubUiStateInt() const { return static_cast<int>(getSubUiState()); }
+	int getSubUiStateInt() const { return std::to_underlying(getSubUiState()); }
 	void setSubUiStateInt(int state) { setSubUiState(static_cast<SubUiState>(glm::clamp(state, 0, (int)SubUiState_SIZE - 1))); }
 
 	std::vector<ModeIcon> getSubModeIcons() const final;

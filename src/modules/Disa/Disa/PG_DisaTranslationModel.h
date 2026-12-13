@@ -70,7 +70,7 @@ struct BoundedQueueMap {
 
     // Check existence
     bool contains(const KeyType& key) const {
-        return map.find(key) != map.end();
+        return map.contains(key);
     }
 
     // Current size

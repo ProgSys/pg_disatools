@@ -74,7 +74,7 @@ bool PG_DisaMainModel::cachDisaGeometry(PG_DisaFileContainer* container, const s
 
 	auto& cache = cacheObj->geometryCache;
 	const std::string name = resourceName.empty() ? "R_" + fileName : resourceName;
-	if (std::ranges::find(cache, name, &PG_Model::getName) != cache.end()) return SUCCESS;
+	if (std::ranges::contains(cache, name, &PG_Model::getName)) return SUCCESS;
 
 	auto entry = container->find(PG_File(fileName), false);
 	if (!entry) {

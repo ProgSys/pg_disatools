@@ -679,17 +679,17 @@ void PG_DisaPreviewItem::setLocation(const PG_ListModelLocation& location) {
 }
 
 void PG_DisaPreviewItem::update(const PG_ListModelLocation& location, const PG_IdentitySet& identities) {
-	const bool hasItem = identities.count(PG_Identity_Item) != 0 || m_location != location;
-	if (hasItem || identities.count(PG_Identity_Location)) {
+	const bool hasItem = identities.contains(PG_Identity_Item) || m_location != location;
+	if (hasItem || identities.contains(PG_Identity_Location)) {
 		m_location = location;
 	}
 
 	if (!location) return;
-	if (hasItem || identities.count(PG_Identity_Text)) {
+	if (hasItem || identities.contains(PG_Identity_Text)) {
 		if (m_text) m_text->setText(location.getDataT<std::string>(PG_Identity_Text));
 	}
 
-	if (hasItem || identities.count(PG_Identity_PreviewImage)) {
+	if (hasItem || identities.contains(PG_Identity_PreviewImage)) {
 		if (m_previewEnabled) openPreview(location.getData(PG_Identity_PreviewImage));
 		else clearImage();
 	}

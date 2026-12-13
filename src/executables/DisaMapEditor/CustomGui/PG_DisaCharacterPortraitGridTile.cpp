@@ -62,12 +62,12 @@ void PG_DisaCharacterPortraitGridTile::setLocation(const PG_ListModelLocation& l
 }
 
 void PG_DisaCharacterPortraitGridTile::update(const PG_ListModelLocation& location, const PG_IdentitySet& identities) {
-	const bool hasItem = identities.count(PG_Identity_Item) != 0 || m_location != location;
-	if (hasItem || identities.count(PG_Identity_Location)) {
+	const bool hasItem = identities.contains(PG_Identity_Item) || m_location != location;
+	if (hasItem || identities.contains(PG_Identity_Location)) {
 		m_location = location;
 	}
 
-	if (hasItem || identities.count(PG_DisaCharacterModel::Identity_Portrait)) {
+	if (hasItem || identities.contains(PG_DisaCharacterModel::Identity_Portrait)) {
 		reload();
 	}
 }

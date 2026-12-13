@@ -1,4 +1,5 @@
 #include "DisaNewCharacterDrag.h"
+#include <utility>
 #include "DisaDragUtil.h"
 #include <Base/Events/PG_KeyEvent.h>
 #include <Base/PG_Application.h>
@@ -47,7 +48,7 @@ public:
 		case PG_DisaSpriteModel::Identity_Id:
 			return p_characterId;
 		case PG_DisaSpriteModel::Identity_Facing:
-			return static_cast<char>(p_facing);
+			return std::to_underlying(p_facing);
 		case PG_DisaSpriteModel::Identity_Rotation:
 			return p_facing * 90.f;
 		case PG_DisaSpriteModel::Identity_Visible:

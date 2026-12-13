@@ -149,25 +149,25 @@ void PG_DisaModListItem::setLocation(const PG_ListModelLocation& location) {
 }
 
 void PG_DisaModListItem::update(const PG_ListModelLocation& location, const PG_IdentitySet& identities) {
-	const bool hasItem = identities.count(PG_Identity_Item) != 0 || m_location != location;
-	if (hasItem || identities.count(PG_Identity_Location)) {
+	const bool hasItem = identities.contains(PG_Identity_Item) || m_location != location;
+	if (hasItem || identities.contains(PG_Identity_Location)) {
 		m_location = location;
 		setColor((location.getIndex() % 2 == 0 ? 0.8f : 1.0f) * PG_Color::blackGrayFrgb);
 	}
-	if (hasItem || identities.count(PG_Identity_PreviewImage)) {
+	if (hasItem || identities.contains(PG_Identity_PreviewImage)) {
 		updateImage();
 	}
-	if (hasItem || identities.count(PG_Identity_Text)) {
+	if (hasItem || identities.contains(PG_Identity_Text)) {
 		m_title->setText(location.getDataT<std::string>(PG_Identity_Text));
 	}
-	if (hasItem || identities.count(PG_DisaModListModel::Identity_Author)) {
+	if (hasItem || identities.contains(PG_DisaModListModel::Identity_Author)) {
 		updateAutor();
 	}
-	if (hasItem || identities.count(PG_DisaModListModel::Identity_Description)) {
+	if (hasItem || identities.contains(PG_DisaModListModel::Identity_Description)) {
 		m_decription->setText(location.getDataT<std::string>(PG_DisaModListModel::Identity_Description));
 	}
 
-	if (hasItem || identities.count(PG_DisaModListModel::Identity_Disabled)) {
+	if (hasItem || identities.contains(PG_DisaModListModel::Identity_Disabled)) {
 		m_disableBtn->setToggled(location.getDataT<bool>(PG_DisaModListModel::Identity_Disabled));
 	}
 }

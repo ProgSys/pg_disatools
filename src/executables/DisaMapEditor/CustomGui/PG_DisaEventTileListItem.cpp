@@ -41,12 +41,12 @@ void PG_DisaEventTileListItem::setLocation(const PG_ListModelLocation& location)
 }
 
 void PG_DisaEventTileListItem::update(const PG_ListModelLocation& location, const PG_IdentitySet& identities) {
-	const bool hasItem = identities.count(PG_Identity_Item) != 0 || m_location != location;
-	if (hasItem || identities.count(PG_Identity_Location)) {
+	const bool hasItem = identities.contains(PG_Identity_Item) || m_location != location;
+	if (hasItem || identities.contains(PG_Identity_Location)) {
 		m_location = location;
 	}
 
-	if (hasItem || identities.count(PG_DisaEventTileModel::Identity_Value)) {
+	if (hasItem || identities.contains(PG_DisaEventTileModel::Identity_Value)) {
 		m_spinbox->setValue(static_cast<double>(location.getDataT<unsigned short>(PG_DisaEventTileModel::Identity_Value)));
 	}
 }

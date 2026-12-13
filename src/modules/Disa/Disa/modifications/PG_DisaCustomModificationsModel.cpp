@@ -45,7 +45,7 @@ static void readModHeader(PG_DisaModInfo& mod, const PG_DisaModLoadInfo& loadInf
 /// A name of the mod, "::" in front makes it a global one and one with a namespace stays as it is
 static std::string resolveModName(const std::string& name, const std::string& nameSpace) {
 	if (name.starts_with("::")) return name.substr(2);
-	if (name.find("::") != std::string::npos) return name;
+	if (name.contains("::")) return name;
 	return PG_ResourceName::join(nameSpace, name);
 }
 
@@ -101,7 +101,7 @@ static bool applyDataFile(const PG_DisaModInfo& mod, const nlohmann::json& j, co
 	std::string path;
 	readFromJson(j, key, path);
 	if (path.empty()) return false;
-	if (path.size() > 1024 || path.find("..") != std::string::npos) {
+	if (path.size() > 1024 || path.contains("..")) {
 		OUT_ERROR("Mod '" << mod.name << "': \"" << key << "\" has an invalid path '" << path << "'!");
 		return false;
 	}

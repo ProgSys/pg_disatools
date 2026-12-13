@@ -38,7 +38,7 @@ bool PG_DisaModificationJsonContainer::open(std::shared_ptr<PG::STREAM::In> read
 		OUT_ERROR("Failed to parse json!");
 	}
 
-	if (j.empty() || j.find("id") == j.end()) {
+	if (j.empty() || !j.contains("id")) {
 		return FAILURE;
 	}
 	PG_JsonUtil::readFromJson(j, "id", m_id);

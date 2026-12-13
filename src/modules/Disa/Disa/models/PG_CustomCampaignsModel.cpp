@@ -291,7 +291,7 @@ bool PG_DisaCampaignJsonContainer::open(std::shared_ptr<PG::STREAM::In> reader) 
 		OUT_ERROR("Failed to parse json!");
 	}
 
-	if (j.empty() || j.find("id") == j.end()) {
+	if (j.empty() || !j.contains("id")) {
 		m_areas->clear();
 		return FAILURE;
 	}

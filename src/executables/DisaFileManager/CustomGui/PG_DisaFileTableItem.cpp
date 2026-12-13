@@ -38,13 +38,13 @@ void PG_DisaFileTableItem::setLocation(const PG_ListModelLocation& location) {
 }
 
 void PG_DisaFileTableItem::update(const PG_ListModelLocation& location, const PG_IdentitySet& identities) {
-	const bool hasItem = identities.count(PG_Identity_Item) != 0 || m_location != location;
+	const bool hasItem = identities.contains(PG_Identity_Item) || m_location != location;
 
 	if (hasItem) {
 		m_location = location;
 	}
 	
-	if (hasItem || identities.count(PG_Identity_Text) || identities.count(PG_DisaFileEntry::Identity_Modified)) {
+	if (hasItem || identities.contains(PG_Identity_Text) || identities.contains(PG_DisaFileEntry::Identity_Modified)) {
 		std::string str = location.getDataT<std::string>(PG_Identity_Text);
 		if (location.getIndex().get(1) == 0 && location.getDataT<bool>(PG_DisaFileEntry::Identity_Modified)) {
 			str += "*";
@@ -168,7 +168,7 @@ void PG_DisaFileTableRowItem::setLocation(const PG_ListModelLocation& location) 
 }
 
 void PG_DisaFileTableRowItem::update(const PG_ListModelLocation& location, const PG_IdentitySet& identities) {
-	const bool hasItem = identities.count(PG_Identity_Item) != 0 || m_location != location;
+	const bool hasItem = identities.contains(PG_Identity_Item) || m_location != location;
 
 	if (hasItem) {
 		m_location = location;

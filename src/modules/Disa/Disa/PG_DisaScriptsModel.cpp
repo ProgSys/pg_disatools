@@ -339,20 +339,20 @@ int PG_DisaScriptsModel::readScript(unsigned int*& dataLocation, const PG_DisaId
 	}
 
 	auto hexData = PG_StringUtil::hexToData(code);
-	if (hexData.empty()) {
-		OUT_ERROR("Failed to compile script: \"" << identifier.getIdentifier() << "\"!");
+	if (!hexData) {
+		OUT_ERROR("Failed to compile script: \"" << identifier.getIdentifier() << " reason: " << hexData.error() << "\"!");
 		dataLocation = 0;
 		return -1;
 	}
 
 	if (isPrintScript()) {
 		OUT_INFO("Script:");
-		printScript(hexData.data(), std::cout);
+		printScript(hexData->data(), std::cout);
 		std::cout << std::endl;
 	}
 
 	gRollingScriptMemory.next();
-	gRollingScriptMemory.current() = std::move(hexData);
+	gRollingScriptMemory.current() = std::move(*hexData);
 	dataLocation = (unsigned int*)gRollingScriptMemory.current().data();
 	return foundIndex;
 }
