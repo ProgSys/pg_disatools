@@ -13,4 +13,4 @@ pg_app_version(DisaTx2Editor           0.1.2     "Disa TX2 Editor")
 pg_app_version(DisaScriptTest          0.1.2     "Disa Script Test")
 
 # j.dll. The Disa module uses it as install version and checks mods' min_supported_version against major.minor.patch
-pg_app_version(DisaReverseEngineering  0.4.9.2   "Disa mod runtime")
+pg_app_version(DisaReverseEngineering  0.5.0.0   "Disa mod runtime")

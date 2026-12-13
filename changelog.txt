@@ -649,4 +649,19 @@
 	
 ===  11.12.2026 - v1.2.3  ===
   * DisaFileManager v0.7.3 beta
-    - Fixed saving when opening a folder that was edited 
+    - Fixed saving when opening a folder that was edited
+	
+===  13.12.2026 - v1.2.4  ===
+ * pg_engine
+    - Updated to C++23
+    - Fixed UTF-8 handling in text fields
+    - Fixed icon rendering    
+ * DisaDataEditor v0.1.2 beta
+    - Added CSV import
+    - Changed font to the Disa font to better support game specific glyphs
+ * DisaReverseEngineering v5.0.0 beta
+    - AddCharacter (ac) command can now add custom mod characters, no longer overwrites units when the party is full and the mentor argument works again
+    - Mods replacing an original skill/magic now really replace it
+    - Mod characters using an original face now display it correctly
+	- Mods can load there own WISH.DAT file. See wiki for more info.
+    - Breaking: some character JSON keys were renamed (e.g. "stats" is now "itemAptitude"), old keys are no longer read

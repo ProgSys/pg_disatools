@@ -8,37 +8,10 @@ You can download the latest version of the tools here:
 
 
 # Newest version
-* **[Version v1.2.3 beta](https://www.dropbox.com/scl/fi/6ll242z1y40g1fa792mq8/Disgaea-Tools-v1.2.3-beta.zip?rlkey=53oa6s9nfrd7dpjnodlgjzugv&dl=0)**
+* **[Version v1.2.4 beta](https://www.dropbox.com/scl/fi/r7a6fdgcr3tdtnbye9lfu/Disgaea-Tools-v1.2.4-beta.zip?rlkey=alp74nruo8i9yua64m2rjd7pz&dl=0)**
 
 [Last change log](https://github.com/ProgSys/pg_disatools/blob/master/changelog.txt):
 ```
-===  25.10.2026 - v1.2.0  ===
- - The most of the project now swiched to a custom engine and no longer uses Qt
- * Disa Map Editor v0.5.0 beta
-	- Added support pg_engine custom geometry models
-	- Added experimental game perspective test mode 
-	- Various bug fixes and improvements
- * DisaReverseEngineering v4.4.7 beta
-	- Game now renders at native resolution
-	- Fixed crash during load when unknown characters is present in save file
-	- Reversed most of combat state machine to add better controls mod support
-	- pg_engine is now fully injected into the games renderer. It can now render custom models, ui, etc.
-	- Improved translation and custom font support
-	- Various bug fixes and improvements
- * DisaModManager v0.3.7 beta
-    - Installer now installs a config that points to the "resources" folder
- * DisaFileManager v0.7.0 beta
-    - Now uses pg_engine
-	- Better preview support
-	- You can now "step" into a folder. No longer needed to be extracted to be opned.
-	- Faster read and write
- * DisaDataEditor v0.1.0 beta
-    - Now uses pg_engine
- * DisaTx2Editor v0.1.0 beta
-    - Now uses pg_engine
-	- Imporved navigation
-	- Imporved performace in color reduction algorithm
-	- Improved color picker and color table
 ===  28.10.2026 - v1.2.1  ===
  * DisaReverseEngineering v4.4.8 beta
     - The (progress/hp/exp) bars can now be styled
@@ -53,6 +26,20 @@ You can download the latest version of the tools here:
 ===  11.12.2026 - v1.2.3  ===
   * DisaFileManager v0.7.3 beta
     - Fixed saving when opening a folder that was edited 
+´===  13.12.2026 - v1.2.4  ===
+ * pg_engine
+    - Updated to C++23
+    - Fixed UTF-8 handling in text fields
+    - Fixed icon rendering    
+ * DisaDataEditor v0.1.2 beta
+    - Added CSV import
+    - Changed font to the Disa font to better support game specific glyphs
+ * DisaReverseEngineering v5.0.0 beta
+    - AddCharacter (ac) command can now add custom mod characters, no longer overwrites units when the party is full and the mentor argument works again
+    - Mods replacing an original skill/magic now really replace it
+    - Mod characters using an original face now display it correctly
+	- Mods can load there own WISH.DAT file. See wiki for more info.
+    - Breaking: some character JSON keys were renamed (e.g. "stats" is now "itemAptitude"), old keys are no longer read
 ```
 
 ## Content
@@ -135,6 +122,7 @@ This tool allows you to open, view, convert and export TX2 images.
 * [Version v1.2.0 beta](https://www.dropbox.com/scl/fi/mjoxbsaqxn1jhi3lymdx0/Disgaea-Tools-v1.2.0-beta.zip?rlkey=w6sl2isg6esjblgwlduws1tfb&dl=0)
 * [Version v1.2.1 beta](https://www.dropbox.com/scl/fi/rzfp0ov9psbf18y1xnm2z/Disgaea-Tools-v1.2.1-beta.zip?rlkey=zxmof1a9b54kr077vuaa533ea&dl=0)
 * [Version v1.2.2 beta](https://www.dropbox.com/scl/fi/dyk7jbepsl24m3xmvt4pe/Disgaea-Tools-v1.2.2-beta.zip?rlkey=dhbdasr9yvgu76ks3v0vzv8j4&dl=0)
+* [Version v1.2.3 beta](https://www.dropbox.com/scl/fi/6ll242z1y40g1fa792mq8/Disgaea-Tools-v1.2.3-beta.zip?rlkey=53oa6s9nfrd7dpjnodlgjzugv&dl=0)
 ---
 
 # Disclaimer && License
