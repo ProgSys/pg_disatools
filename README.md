@@ -81,7 +81,7 @@ Base supported files:
 * [CHAR_C.DAT](https://github.com/ProgSys/pg_disatools/wiki/CHAR.DAT) - Contains all the characters and their attributes. 
 * CHAR_C -  Like CHAR just used unicode strings.
 * CHAR_K -  Like CHAR just used unicode strings.
-* [WISH.DAT](Dark-Assembly-bills) - Dark Assembly bills
+* [WISH.DAT](https://github.com/ProgSys/pg_disatools/wiki/Dark-Assembly-bills) - Dark Assembly bills
 * MUSICSHOP - Contains all the music you can buy.
 * MAGIC - Contains all the spells and their attributes.
 * HABIT - Contains job titles and their attributes.
