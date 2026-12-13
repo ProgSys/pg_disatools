@@ -124,11 +124,11 @@ static std::string toCsvField(const std::string& str) {
 
 std::string DisaWish::globalToCsv() {
     std::stringstream stream;
-    stream << "index;id;manaCost;effectiveCost;requiredRank;unknown0x04;disposition;name;description\n";
+    stream << "index;id;manaCost;effectiveCost;requiredRank;desposition;title;description\n";
     for (unsigned int i = 0; i < getSize(); ++i) {
         const DisaWish& entry = getEntry(i);
         stream << i << ';' << static_cast<int>(entry.id) << ';' << entry.manaCost << ';' << entry.getEffectiveCost() << ';'
-            << static_cast<int>(entry.requiredRank) << ';' << static_cast<int>(entry.unknown0x04) << ';' << static_cast<int>(entry.disposition) << ';'
+            << static_cast<int>(entry.requiredRank) << ';' << static_cast<int>(entry.disposition) << ';'
             << toCsvField(entry.getName()) << ';' << toCsvField(entry.getDescription()) << '\n';
     }
     return stream.str();

@@ -463,7 +463,7 @@ std::string PG_DisaDataTableModel::getColumnName(std::size_t column) const {
 }
 
 float PG_DisaDataTableModel::getColumnWidth(std::size_t column) const {
-	constexpr float charWidth = 9.f; //roughly, at the font size of the table
+	constexpr float charWidth = 10.5f; //roughly, at the font size of the table
 	const float nameWidth = getColumnName(column).size() * charWidth + 20.f;
 	const RowFormat* format = getFormat(column);
 	if (!format) return nameWidth;

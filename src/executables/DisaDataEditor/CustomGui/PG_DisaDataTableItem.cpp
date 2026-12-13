@@ -12,8 +12,8 @@
 #include <Models/PG_DisaDataTableModel.h>
 
 namespace {
-	constexpr float g_fontSize = 18.f;
-	constexpr char g_font[] = "ClearSans/ClearSans-Regular.ttf";
+	constexpr float g_fontSize = 21.f;
+	constexpr char g_font[] = "Disa/DisaFont-Regular.ttf";
 }
 
 void PG_DisaDataHeaderItem::init() {
