@@ -1,6 +1,7 @@
 #pragma once
 
 #include <DisaFunctions.h>
+#include <DisaDarkAssembly.h>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <Disa/dataStructs/PG_DisaStats.h>
@@ -95,51 +96,13 @@ struct DisaDataMagicInfo : public PG_DisaDataMagic {
     static std::string globalToString();
 };
 
-struct DisaAssemblyUnitInfo {
-    unsigned short killCount; //used to scale mana cost applied to character ids over 2000. Inversed, staring from 29 to 0
-    unsigned short characterId;
-    unsigned int killCountLevelSum; //the level sum of all units killed
-
-    void clear() {
-        killCount = 0;
-        characterId = 0;
-        killCountLevelSum = 0;
-    }
-};
-
-/**
-* @brief A senator of the Dark Assembly.
-* Located at 0x0064FA98, 0x200 entries, the number in use is DAT_0065db14. Filled by FUN_004d36b0.
-*/
-struct DisaSenatorEntry { //32 unsigned char
-    unsigned short level; //0x00
-    unsigned short characterId; //0x02
-    unsigned short attendance; //0x04
-    unsigned short killCount; //0x06 how often the player killed the senator
-    uint8_t nameTextGroup; //0x08 text bank group of the name
-    uint8_t nameTextIndex; //0x09 text bank index of the name
-    uint8_t unknown0x0a; //0x0a
-    uint8_t unknown0x0b; //0x0b random 0 to 255 from FUN_004d36b0
-    uint8_t unknown0x0c; //0x0c set to 1 by FUN_004d36b0
-    std::array<char, 17> name; //0x0d shiftJis encoded
-    int8_t favor; //0x1e opinion of the player, shown from "Loathe" to "Love" by FUN_0049c600. Starts at -20 to 10
-    uint8_t nameTextStyle; //0x1f the text style (DisaSettings::field_0x30) the name is written in
-};
-static_assert(sizeof(DisaSenatorEntry) == 0x20);
-
 //render status screen
 void __fastcall FUN_0047f080_ProccessStatusMenu(unsigned int i);
 
-//to create new character Proccess: FUN_0048dfd0
-//to create new character Render: FUN_0048dba0
-
-void __fastcall FUN_004d63b0_EnemyUnitKilled(DisaPartyCharacterInfo* character);
-
-void FUN_0048cd40_BuildAssemblyUnitInfosLookup();
-
-
-void FUN_0048dfd0_ProccessAssemblyMenu();
-
+/// Copies a shiftJis string from source to dist, about the same as std::strcpy
+char* __fastcall FUN_004e3530_shiftJisCpy(char* dist, char* source);
+/// Length of a shiftJis string, about the same as std::strlen
+unsigned int __fastcall FUN_004e37b0_shiftJisLen(unsigned short* str);
 
 void __fastcall FUN_004b5490(unsigned int portraitImageId, unsigned int portraitColor, int param_3, int param_4, int param_5, int param_6, int param_7);
 

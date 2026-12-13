@@ -36,6 +36,8 @@
 #include <string_view>
 #include <vector>
 
+struct DisaPartyCharacterInfo;
+
 /**
 * @brief A bill ("wish") of the Dark Assembly, one row of WISH.DAT.
 * @details WISH.DAT is entry 55 of START.DAT. The file is a uint32 count, a second uint32 the game never reads,
@@ -99,3 +101,44 @@ struct DisaWish { //0xA4
     static std::string globalToCsv();
 };
 static_assert(sizeof(DisaWish) == 0xA4);
+
+struct DisaAssemblyUnitInfo {
+    unsigned short killCount; //used to scale mana cost applied to character ids over 2000. Inversed, staring from 29 to 0
+    unsigned short characterId;
+    unsigned int killCountLevelSum; //the level sum of all units killed
+
+    void clear() {
+        killCount = 0;
+        characterId = 0;
+        killCountLevelSum = 0;
+    }
+};
+
+/**
+* @brief A senator of the Dark Assembly.
+* Located at 0x0064FA98, 0x200 entries, the number in use is DAT_0065db14. Filled by FUN_004d36b0.
+*/
+struct DisaSenatorEntry { //32 unsigned char
+    unsigned short level; //0x00
+    unsigned short characterId; //0x02
+    unsigned short attendance; //0x04
+    unsigned short killCount; //0x06 how often the player killed the senator
+    uint8_t nameTextGroup; //0x08 text bank group of the name
+    uint8_t nameTextIndex; //0x09 text bank index of the name
+    uint8_t unknown0x0a; //0x0a
+    uint8_t unknown0x0b; //0x0b random 0 to 255 from FUN_004d36b0
+    uint8_t unknown0x0c; //0x0c set to 1 by FUN_004d36b0
+    std::array<char, 17> name; //0x0d shiftJis encoded
+    int8_t favor; //0x1e opinion of the player, shown from "Loathe" to "Love" by FUN_0049c600. Starts at -20 to 10
+    uint8_t nameTextStyle; //0x1f the text style (DisaSettings::field_0x30) the name is written in
+};
+static_assert(sizeof(DisaSenatorEntry) == 0x20);
+
+//to create new character Proccess: FUN_0048dfd0
+//to create new character Render: FUN_0048dba0
+
+void __fastcall FUN_004d63b0_EnemyUnitKilled(DisaPartyCharacterInfo* character);
+
+void FUN_0048cd40_BuildAssemblyUnitInfosLookup();
+
+void FUN_0048dfd0_ProccessAssemblyMenu();
