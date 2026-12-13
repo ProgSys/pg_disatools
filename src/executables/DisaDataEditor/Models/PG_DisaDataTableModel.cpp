@@ -550,9 +550,9 @@ bool PG_DisaDataTableModel::isIndexValid(const PG_Index& index) const {
 }
 
 PG_Variety PG_DisaDataTableModel::getData(PG_Index index, Identity identity) const {
-	if (!isIndexValid(index) || index.size() < 2) return PG_Variety();
+	if (!isIndexValid(index)) return PG_Variety();
 	const std::size_t row = index.get(0);
-	const std::size_t column = index.get(1);
+	const std::size_t column = index.size() < 2 ? 0 : index.get(1);
 
 	switch (identity) {
 	case PG_Identity_Location: return PG_Variety(getLocation(index));
@@ -571,9 +571,9 @@ PG_Variety PG_DisaDataTableModel::getData(PG_Index index, Identity identity) con
 
 void PG_DisaDataTableModel::setData(PG_Index index, const PG_Variety& data, Identity identity) {
 	if (identity != PG_Identity_Text && identity != PG_Identity_Edit) return;
-	if (!isIndexValid(index) || index.size() < 2) return;
+	if (!isIndexValid(index)) return;
 	const std::size_t row = index.get(0);
-	const std::size_t column = index.get(1);
+	const std::size_t column = index.size() < 2 ? 0: index.get(1);
 	Cell* cell = getCell(row, column);
 	if (!isEditable(column) || !cell) return;
 
