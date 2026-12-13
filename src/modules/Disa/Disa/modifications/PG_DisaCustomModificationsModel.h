@@ -79,6 +79,15 @@ public:
 	};
 
 	/**
+	* @brief A game data file a mod replaces, like the "wish" key of a mod.json.
+	* @details Only the mod highest in the load order is used. The path is inside the "data" folder of the zip.
+	*/
+	struct DataFile {
+		const PG_DisaModInfo* modInfo = nullptr;
+		std::string pathInZip; /// with the "data/" in front
+	};
+
+	/**
 	* @param scriptsModel Not owned, receives the "scripts" and "talkScripts" blocks. Must not be null.
 	* @param translationModel Not owned, receives the "translation" block. May be null.
 	*/
@@ -97,6 +106,8 @@ public:
 	const std::optional<BetterControls>& getBetterControls() const { return m_betterControls; }
 	/// The settings of the custom progress bars, nullopt while no mod turns them on
 	const std::optional<GuiBar>& getGuiBar() const { return m_guiBar; }
+	/// The WISH.DAT (Dark Assembly bills) of the mod highest in the load order, nullopt while no mod has one
+	const std::optional<DataFile>& getWishFile() const { return m_wishFile; }
 
 	PG_DisaModSpritesModel* getSpritesModel() const { return m_spritesModel.get(); }
 	PG_DisaModFacesModel* getFacesModel() const { return m_facesModel.get(); }
@@ -112,6 +123,7 @@ private:
 	std::list<PG_DisaModInfo> m_modifications; //a list, the entries of the sub-models point into it
 	std::optional<BetterControls> m_betterControls;
 	std::optional<GuiBar> m_guiBar;
+	std::optional<DataFile> m_wishFile;
 
 	std::unique_ptr<PG_DisaModSpritesModel> m_spritesModel;
 	std::unique_ptr<PG_DisaModFacesModel> m_facesModel;

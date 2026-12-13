@@ -92,9 +92,27 @@ static bool applyGuiBar(const PG_DisaModInfo& mod, const nlohmann::json& j, std:
 	return true;
 }
 
+/**
+* @brief Reads the path of a game data file from the mod.json, "wish": "WISH.DAT" is "data/WISH.DAT" in the zip.
+* @details The file itself is checked when it is loaded into the game.
+* @returns False when the mod has no such key
+*/
+static bool applyDataFile(const PG_DisaModInfo& mod, const nlohmann::json& j, const char* key, std::optional<PG_DisaCustomModificationsModel::DataFile>& dataFile) {
+	std::string path;
+	readFromJson(j, key, path);
+	if (path.empty()) return false;
+	if (path.size() > 1024 || path.find("..") != std::string::npos) {
+		OUT_ERROR("Mod '" << mod.name << "': \"" << key << "\" has an invalid path '" << path << "'!");
+		return false;
+	}
+	dataFile = PG_DisaCustomModificationsModel::DataFile{ &mod, "data/" + path };
+	return true;
+}
+
 void PG_DisaCustomModificationsModel::loadModifications(const PG_File& exePath) {
 	m_betterControls.reset();
 	m_guiBar.reset();
+	m_wishFile.reset();
 	m_spritesModel->clear();
 	m_facesModel->clear();
 	m_magicModel->clear();
@@ -198,6 +216,9 @@ void PG_DisaCustomModificationsModel::loadModifications(const PG_File& exePath) 
 			}
 			if (applyGuiBar(*mod, loadInfo.json, m_guiBar)) {
 				OUT_INFO("Progress bars changed by mod '" << mod->name << "', material '" << m_guiBar->material << "'");
+			}
+			if (applyDataFile(*mod, loadInfo.json, "wish", m_wishFile)) {
+				OUT_INFO("WISH.DAT replaced by mod '" << mod->name << "' with '" << m_wishFile->pathInZip << "'");
 			}
 			m_magicModel->load(mod, loadInfo);
 			m_spritesModel->load(mod, loadInfo);

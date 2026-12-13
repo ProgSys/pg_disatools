@@ -65,4 +65,14 @@ struct PG_DisaDataRemap {
 		Accessor::template getData<uint32_t>(AddressOrgSize) = static_cast<uint32_t>(customData.size());
 		return back;
 	}
+
+	/**
+	* @brief Replaces every entry of the table and updates the game's pointer and count.
+	* Only valid after performSteal(), which restores the original table again.
+	*/
+	void replaceAll(std::vector<T> entries) {
+		customData = std::move(entries);
+		Accessor::template getData<T*>(AddressOrgData) = customData.data();
+		Accessor::template getData<uint32_t>(AddressOrgSize) = static_cast<uint32_t>(customData.size());
+	}
 };

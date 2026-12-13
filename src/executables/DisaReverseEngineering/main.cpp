@@ -10,6 +10,7 @@
 #include <DisaTalkScriptFunctions.h>
 #include <DisaScriptFunctions.h>
 #include <DisaCharacterFunctions.h>
+#include <DisaDarkAssembly.h>
 #include <DisaDataFunctions.h>
 #include <DisaScriptManager.h>
 #include <DisaRendering.h>
@@ -478,6 +479,21 @@ struct CommandTerminal {
                 std::cout << DisaPartyCharacterInfo::playerPartyToString() << std::endl;
             }
         }
+        else if (msg == "pw" || msg == "printWish") {
+            if (split.size() == 2 && split.back() == "csv") {
+                const PG_File file = DisaCustomBaseModManager::get()->getModDir().toFilePath("wish.csv");
+                std::ofstream stream(file.getPath(), std::ios::binary);
+                if (!stream) {
+                    std::cout << "Error: Failed to write \"" << file << "\"!" << std::endl;
+                    return;
+                }
+                stream << DisaWish::globalToCsv();
+                std::cout << "Written Dark Assembly wishes into \"" << file << "\"!" << std::endl;
+            }
+            else {
+                std::cout << DisaWish::globalToString() << std::endl;
+            }
+        }
         else if (msg == "pc" || msg == "printCharacters") {
             std::cout << DisaDataCharacterInfo::globalToString() << std::endl;
         }
@@ -596,6 +612,7 @@ struct CommandTerminal {
             std::cout << "* playtest (p) - Run playtest map from 'customCampainsTest'." << std::endl;
             std::cout << "* debugScript (ds) - Will print scripts into console when they are executed." << std::endl;
             std::cout << "* printParty:mode (pp:mode) - Will print the current party as info (default) or dump a full json into clipboard (pp:json)." << std::endl;
+            std::cout << "* printWish:mode (pw:mode) - Will print the current Dark Assembly wishes (WISH.DAT) or write them into 'mod/wish.csv' (pw:csv)." << std::endl;
             std::cout << "* printCharacters (pc) - Will print the current loaded character data." << std::endl;
             std::cout << "* printMagic (pm) - Will print the current loaded magic/skills data." << std::endl;
             std::cout << "* printScript:c (ps:id,c) - Will will print script with given Id. Example 'ps:Disa::2001012'. You can add arg 'c' to dump into clipboard." << std::endl;

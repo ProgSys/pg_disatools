@@ -30,6 +30,8 @@ public:
 	void loadMagicIntoMemory();
 	/// Resolves and registers the characters, then adds them to the game table and replaces originals
 	void loadCharactersIntoMemory();
+	/// Replaces game dat tables (WISH.DAT) with the files of the mod highest in the load order, if one has them
+	void loadDatTablesIntoMemory();
 
 	struct FaceHeader {
 		bool isHD;

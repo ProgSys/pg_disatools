@@ -5,6 +5,7 @@
 #include <Disa/modifications/PG_DisaModMagicModel.h>
 #include <Disa/modifications/PG_DisaModCharactersModel.h>
 #include <DisaDataFunctions.h>
+#include <DisaDarkAssembly.h>
 #include "FunctionPatcher.h"
 #include <Util/PG_Dir.h>
 #include <Util/Debug/PG_DebugOut.h>
@@ -249,6 +250,7 @@ void DisaCustomModificationsManager::loadModifications() {
 void DisaCustomModificationsManager::loadIntoMemory() {
 	loadMagicIntoMemory();
 	loadCharactersIntoMemory();
+	loadDatTablesIntoMemory();
 	m_isHistoryChanged = true;
 }
 
@@ -339,6 +341,22 @@ void DisaCustomModificationsManager::loadCharactersIntoMemory() {
 	}
 }
 
+
+void DisaCustomModificationsManager::loadDatTablesIntoMemory() {
+	//Table needs a static fileName and overrideFromFile(std::span<const char> file, const std::string& sourceName)
+	const auto loadDatTable = []<typename Table>(const std::optional<DataFile>& dataFile) {
+		if (!dataFile) return;
+		auto handle = dataFile->modInfo->open(dataFile->pathInZip);
+		if (!handle) {
+			OUT_ERROR("Failed to read '" << dataFile->pathInZip << "' from zip '" << dataFile->modInfo->zipFile << "'! The original "
+				<< Table::fileName << " is kept.");
+			return;
+		}
+		Table::overrideFromFile(handle.readAll(), dataFile->modInfo->name + "::" + dataFile->pathInZip);
+	};
+
+	loadDatTable.operator()<DisaWish>(getWishFile());
+}
 
 
 DisaCustomModificationsManager* DisaCustomModificationsManager::get() {
