@@ -28,6 +28,14 @@ DisaMapUnit* DisaMapUnit::get(int index) {
     return &(&FP::getData<DisaMapUnit>(0x00738710))[index];
 }
 
+DisaMapUnit* DisaMapUnit::begin() {
+    return &FP::getData<DisaMapUnit>(0x00738710);
+}
+
+DisaMapUnit* DisaMapUnit::end() {
+    return begin() + count;
+}
+
 void DisaMapUnit::FUN_0046cab0_translateTo(float x, float y, float z, float frames) {
     moveTarget = glm::vec3(x, y, z);
     if (frames == 0.f) {

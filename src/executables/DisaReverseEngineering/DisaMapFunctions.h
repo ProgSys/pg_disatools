@@ -258,6 +258,10 @@ struct DisaMapUnit {
 
     /// The units located at 0x00738710.
     static DisaMapUnit* get(int index);
+    /// The first of the count units at 0x00738710.
+    static DisaMapUnit* begin();
+    /// One past the last of the count units.
+    static DisaMapUnit* end();
 };
 static_assert(sizeof(DisaMapUnit) == 0x42c);
 static_assert(offsetof(DisaMapUnit, statusIconSprite) == 0x060);

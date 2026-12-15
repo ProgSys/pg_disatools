@@ -895,7 +895,9 @@ int __fastcall FUN_00476160_applyHit(DisaMapUnit* attacker, DisaMapUnit* victim,
 
         FP::callStdFastFarA<uint32_t>(0x00475ab0, static_cast<int>(victim->index));
         FP::callFarA<void>(0x004d2960);
-        for (int i = 0; i < DisaMapUnit::count; ++i) FP::callStdFastFarA<int>(0x004da100, DisaMapUnit::get(i));
+        for (DisaMapUnit& unit : std::ranges::subrange(DisaMapUnit::begin(), DisaMapUnit::end())) {
+            FP::callStdFastFarA<int>(0x004da100, &unit);
+        }
     }
 
     //reached with and without a kill, heals included
@@ -906,6 +908,7 @@ int __fastcall FUN_00476160_applyHit(DisaMapUnit* attacker, DisaMapUnit* victim,
                 DisaMapUnit* helper = DisaMapUnit::get(action->attackers[i]);
                 if (helper->character) levelUp(helper);
             }
+            for (DisaMapUnit* helper : getTeam(action) | std::views::filter(hasCharacter)) levelUp(helper);
         }
     }
 
