@@ -108,6 +108,11 @@ static bool applyHealExp(const PG_DisaModInfo& mod, const nlohmann::json& j, std
 
 	readFromJson(*block, "scale", settings->scale);
 	readFromJson(*block, "baseExp", settings->baseExp);
+	//null unsets the level bonus values
+	readFromJson(*block, "levelBonus", settings->levelBonus);
+	readFromJson(*block, "levelBonusSoftness", settings->levelBonusSoftness);
+	if (settings->levelBonus) settings->levelBonus = std::clamp(*settings->levelBonus, 0.f, 1000.f);
+	if (settings->levelBonusSoftness) settings->levelBonusSoftness = std::clamp(*settings->levelBonusSoftness, 1.f, 100000.f);
 	settings->scale = std::clamp(settings->scale, 0.f, 1000.f);
 	settings->baseExp = std::clamp<int64_t>(settings->baseExp, 0, 1000000);
 	return true;
@@ -241,7 +246,8 @@ void PG_DisaCustomModificationsModel::loadModifications(const PG_File& exePath) 
 			}
 			if (applyHealExp(*mod, loadInfo.json, m_healExp)) {
 				OUT_INFO("Heal experience changed by mod '" << mod->name << "', base " << m_healExp->baseExp << ", scale "
-					<< m_healExp->scale);
+					<< m_healExp->scale << ", level bonus " << m_healExp->levelBonus.value_or(0.f) << " / "
+					<< m_healExp->levelBonusSoftness.value_or(0.f));
 			}
 			if (applyDataFile(*mod, loadInfo.json, "wish", m_wishFile)) {
 				OUT_INFO("WISH.DAT replaced by mod '" << mod->name << "' with '" << m_wishFile->pathInZip << "'");

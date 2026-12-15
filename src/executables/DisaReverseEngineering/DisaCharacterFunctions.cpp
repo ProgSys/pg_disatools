@@ -5,6 +5,7 @@
 #include <ranges>
 #include <span>
 #include <cstring>
+#include <cmath>
 #include <cstddef>
 #include <algorithm>
 #include <bit>
@@ -910,7 +911,16 @@ int __fastcall FUN_00476160_applyHit(DisaMapUnit* attacker, DisaMapUnit* victim,
         if (healed > 0) {
             DisaPartyCharacterInfo* caster = attacker->character;
             //the restored HP turn into experience, baseExp per 100 HP
-            const double experience = healed * (static_cast<double>(healExp->baseExp) / 100.0) * healExp->scale;
+            double experience = healed * (static_cast<double>(healExp->baseExp) / 100.0) * healExp->scale;
+            //a bonus that rises with the caster's level and saturates at levelBonus, only while both values are set
+            if (healExp->levelBonus && healExp->levelBonusSoftness) {
+                const auto saturate = [](double x, double maxValue, double softness) {
+                    const double t = x / softness;
+                    return maxValue * t / (1.0 + std::abs(t));
+                };
+                const int level = static_cast<int16_t>(caster->level);
+                experience *= 1.0 + saturate(level, *healExp->levelBonus, *healExp->levelBonusSoftness);
+            }
             const int64_t bonus = caster->specialistBonus[DisaPartyCharacterInfo::Specialist_BonusEXP] + 100;
             caster->experience += static_cast<int64_t>(experience) * bonus / 100;
         }

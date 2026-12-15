@@ -82,11 +82,15 @@ public:
 	/**
 	* @brief The "healExp" block of a mod.json. While a loaded mod has one, a heal gives the caster experience.
 	* @details Layered like BetterControls. The HP a target really got back, without overheal, turn into experience.
+	* The caster's level adds a saturating bonus, 1 + levelBonus * t / (1 + t) with t = level / levelBonusSoftness,
+	* only while both are set. A null in the json unsets the value of a mod below.
 	* The EXP bonus of the caster (specialist 41) applies too, like for a kill.
 	*/
 	struct HealExp {
 		float scale = 1.f; /// "scale", multiplies the total, 0 gives nothing and 2 doubles it
 		int64_t baseExp = 100; /// "baseExp", experience per 100 HP healed
+		std::optional<float> levelBonus; /// "levelBonus", the multiplier the level bonus approaches on top of 1
+		std::optional<float> levelBonusSoftness; /// "levelBonusSoftness", the caster level that gets half of levelBonus
 	};
 
 	/**
