@@ -8,7 +8,11 @@
 #include <Disa/dataStructs/PG_DisaDataCharacter.h>
 #include <Disa/dataStructs/PG_DisaPartyCharacter.h>
 #include <Disa/dataStructs/PG_DisaDataMagic.h>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 
+struct DisaMapUnit;
 
 
 /**
@@ -130,3 +134,44 @@ void __fastcall FUN_004cd1b0_refreshNameTexts(uint32_t textStyle);
 * @param hasCustomName Stored to 0x6b0 (only the low byte).
 */
 void FUN_004dafc0_buildCharacter(DisaPartyCharacterInfo* character, int characterId, int level, uint8_t alliance, uint32_t hasCustomName);
+
+/**
+* @brief An action of a unit (attack, skill, throw ...), entries of 0x388 bytes at 0x005DB920, the current one is DAT_005d7c8c.
+* FUN_0046fdc0 fills amount and statusChanges per target, FUN_0046f510 clears it. Skill scripts reach it through DisaScriptMemory 0x50.
+*/
+struct DisaBattleAction {
+    uint32_t field0x0;                                     // 0x000
+    std::array<int32_t, 32> amount;                        // 0x004 - damage per target, negative heals
+    std::array<int16_t, 8> attackers;                      // 0x084 - unit indices, [0] acts, the rest are team attack helpers
+    std::array<int16_t, 64> targets;                       // 0x094 - unit indices
+    std::array<int16_t, 32> hitFlags;                      // 0x114 - 1 when the target is hit
+    int16_t field0x154;                                    // 0x154
+    int16_t targetCount;                                   // 0x156
+    int16_t skillId;                                       // 0x158 - MAGIC.DAT id, 0 for the normal attack
+    uint8_t field0x15a[0x22];                              // 0x15a
+    std::array<std::array<int8_t, 0x10>, 32> statusChanges; // 0x17c - per target, added to the character bytes 0x304 to 0x30f
+    int8_t drainPercent;                                   // 0x37c - effect 0x66, heals the attacker by this part of the damage
+    uint8_t field0x37d[3];                                 // 0x37d
+    int8_t helperCount;                                    // 0x380 - team attack helpers in attackers[1...], 0 or less acts alone
+    uint8_t field0x381[7];                                 // 0x381
+};
+static_assert(sizeof(DisaBattleAction) == 0x388);
+static_assert(offsetof(DisaBattleAction, attackers) == 0x84);
+static_assert(offsetof(DisaBattleAction, hitFlags) == 0x114);
+static_assert(offsetof(DisaBattleAction, statusChanges) == 0x17c);
+static_assert(offsetof(DisaBattleAction, helperCount) == 0x380);
+
+/**
+* @brief Applies the hit of action to the victim: HP, ailments and stat changes, and on a kill the rewards (HL, mana, experience),
+* the item world and Dark Assembly bookkeeping. Then levels up the attacker (also without a kill) and clamps the victim HP.
+* Original function: FUN_00476160 (__fastcall, ECX = attacker, EDX = victim, stack: action, targetIndex, force, caller cleans).
+* Heals are a negative amount, they never kill and so give no experience.
+* @param attacker nullptr for damage without a source (geo panels, poison, self damage).
+* @param targetIndex Index into DisaBattleAction::amount and statusChanges.
+* @param force Not 0 applies the damage also on an Invincible geo panel.
+* @return 1 when the victim died by this hit, the callers seen ignore it.
+*/
+int __fastcall FUN_00476160_applyHit(DisaMapUnit* attacker, DisaMapUnit* victim, DisaBattleAction* action, int targetIndex, int force);
+
+/// FUN_00476160_applyHit for the call sites of the game, which clean the stack themselves.
+int FUN_00476160_applyHit_NoneStd(DisaBattleAction* action, int targetIndex, int force);

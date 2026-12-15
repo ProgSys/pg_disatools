@@ -375,6 +375,12 @@ constexpr unsigned int partyCapacity = 128; //owned units fill the party records
 constexpr unsigned int aAssemblyUnitInfos = 0x00619598; //A list of character header infos slots that will be inside the assembly (size 288)
 constexpr unsigned int aAssemblyUnitInfosLookup = 0x0088ba10; //A list of indeces (unsigned short) to slots in aAssemblyUnitInfos where characterId is set (max size 288)
 constexpr unsigned int aAssemblyUnitInfosLookupSize = 0x0088b588; //unsigned short, the size of aAssemblyUnitInfosLookup
+//battle
+constexpr unsigned int aGameMode = 0x0065db3a; //int8_t, 1 story map, 3 item world, 4 Dark Assembly, 5 versus (no rewards)
+constexpr unsigned int aSystemTexts = 0x006e6f58; //pointer to the table of system text pointers, Ghidra names them by byte offset (0x920 is entry 0x248)
+constexpr unsigned int aGeoEffectExperience = 0x006640b2; //uint8_t per geo panel color (stride 0x20), kill experience bonus, (value + 2) * 50 %
+constexpr unsigned int aGeoEffectMoney = 0x006640b3; //uint8_t per geo panel color (stride 0x20), kill HL bonus, (value + 2) * 50 %
+constexpr unsigned int aGeoEffectInvincible = 0x006640c3; //uint8_t per geo panel color (stride 0x20), blocks damage, new ailments and stat losses
 
 // Known function addresses
 constexpr unsigned int fRenderCutout = 0x0050e9e0; //imagePtr?, colloring, ?

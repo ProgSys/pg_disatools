@@ -3,6 +3,7 @@
 #include <Disa/dataStructs/PG_DisaStats.h>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 /**
 * @brief An equippable item on a character or backpack
@@ -176,6 +177,19 @@ struct PG_DisaPartyCharacter { //size 0x6b8 (1720)
     * A custom face id sets the custom portrait, an original face id sets portraitImageId, 0 (no face) changes nothing.
     */
     void setPortraitFromFaceId(unsigned short faceId);
+
+    /**
+    * @brief The status bytes 0x304 to 0x30f, FUN_00476160 adds the status changes of a hit to them.
+    * 0x305 to 0x309 are the ailment turns (poison, sleep, paralyze, forget, deprave), clamped to 0 - 100.
+    * 0x30c to 0x30f are the stat percent bonuses (field_0x30c), clamped to -50 - 100.
+    */
+    std::span<int8_t, 12> getStatusBytes();
+    /// Deprave turns left (byte 0x309), a depraved character gains no experience and no mana.
+    bool isDepraved() const;
+    /// Low byte of field_0x684, the resident slot of the unit in the item world floor item, negative when it is none.
+    int8_t getItemWorldResidentIndex() const;
+    /// Byte 0x69e, not 0 quarters the experience a kill of this character gives (FUN_00476160).
+    bool isExperienceQuartered() const;
 
     std::string toString() const;
     nlohmann::json toJson() const;

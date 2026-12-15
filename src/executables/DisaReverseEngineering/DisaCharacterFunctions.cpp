@@ -652,3 +652,287 @@ void __stdcall FUN_004cf3c0() {
     //the game has just set up its character and magic tables, the mods were loaded on the first frame before
     DisaCustomModificationsManager::get()->loadIntoMemory();
 }
+namespace {
+    /// Original function: FUN_00477550, a message window for frames. x and y -1 center it.
+    void FUN_00477550_showMessage(int y, int lineCount, const void* color, const void* line1, const void* line2) {
+        FP::callFastFarA<void>(0x00477550, -1, y, -1, lineCount, 0x5a, color, line1, line2, 0, 0, 0, 0, 0, 0);
+    }
+
+    /// Original function: FUN_004db610, recomputes the stats and applies the level ups of the experience.
+    void FUN_004db610_updateStats(DisaPartyCharacterInfo* character, int alliance) {
+        FP::callFastFarA<void>(0x004db610, character, alliance);
+    }
+
+    /// Runs FUN_004db610 and adds the gained levels to DisaMapUnit::levelsGained.
+    void levelUp(DisaMapUnit* unit) {
+        const int16_t oldLevel = static_cast<int16_t>(unit->character->level);
+        FUN_004db610_updateStats(unit->character, unit->alliance);
+        const int16_t newLevel = static_cast<int16_t>(unit->character->level);
+        if (oldLevel < newLevel) unit->levelsGained = static_cast<int16_t>(unit->levelsGained + (newLevel - oldLevel));
+    }
+
+    /// A slain innocent of the item world: marks its resident in the floor item and shows the message.
+    void subdueResident(DisaPartyCharacterInfo* victimCharacter, bool isOldTextStyle, std::array<uint8_t, 0x100>& buffer) {
+        uint16_t& residentLevel = FP::getData<uint16_t>(0x00653fa0 + victimCharacter->getItemWorldResidentIndex() * 4);
+        residentLevel = static_cast<uint16_t>(residentLevel % 10000 + 10000);
+
+        const void* text = FP::getData<const void* const*>(aSystemTexts)[0x920 / 4];
+        if (!isOldTextStyle) {
+            FP::callCdeclFarA<void>(0x004e42c0, buffer.data(), text);
+            text = buffer.data();
+        }
+        FUN_00477550_showMessage(0x3a, 1, &FP::getData<uint8_t>(0x005ad538), text, nullptr);
+    }
+
+    /// Puts the item into the first free slot of the bag, then of the warehouse. false when both are full.
+    bool storeItem(const PG_DisaEquippedItem& item) {
+        const auto tryStore = [&item](unsigned int address, std::size_t count) {
+            std::span<PG_DisaEquippedItem> slots(&FP::getData<PG_DisaEquippedItem>(address), count);
+            auto freeIt = std::ranges::find(slots, 0, &PG_DisaEquippedItem::id);
+            if (freeIt == slots.end()) return false;
+            *freeIt = item;
+            FP::callStdFastFarA<void>(0x00504600, &item);
+            return true;
+        };
+        return tryStore(0x006541e0, 16) || tryStore(0x00654ae0, 256);
+    }
+
+    /// The 100th item general (title 0x86) of the item world gives the item 0x4b7 once, flag 4 of DAT_006194cd.
+    void giveItemGeneralReward(bool isOldTextStyle, int messageY, std::array<uint8_t, 0x100>& buffer1,
+        std::array<uint8_t, 0x100>& buffer2) {
+        uint8_t& rewardFlags = FP::getData<uint8_t>(0x006194cd);
+        if ((rewardFlags & 4) != 0 || FP::getData<int32_t>(0x006772bc) < 0x63) return;
+
+        PG_DisaEquippedItem item{};
+        FP::callFastFarA<void>(0x004d4270, &item, 0x4b7, 5, 0);
+        if (item.id != 0 && storeItem(item)) rewardFlags |= 4;
+
+        const bool isStored = (rewardFlags & 4) != 0;
+        const void* const* systemTexts = FP::getData<const void* const*>(aSystemTexts);
+        if (isOldTextStyle) {
+            if (isStored) FUN_00477550_showMessage(messageY, 1, &FP::getData<uint8_t>(0x005ad538), systemTexts[0x954 / 4], nullptr);
+            else FUN_00477550_showMessage(messageY, 2, &FP::getData<uint8_t>(0x005ae3ec), systemTexts[0x860 / 4], systemTexts[0x958 / 4]);
+            return;
+        }
+        if (isStored) {
+            FP::callCdeclFarA<void>(0x004e42c0, buffer1.data(), systemTexts[0x954 / 4]);
+            FUN_00477550_showMessage(messageY, 1, &FP::getData<uint8_t>(0x005ad538), buffer1.data(), nullptr);
+            return;
+        }
+        FP::callCdeclFarA<void>(0x004e42c0, buffer1.data(), systemTexts[0x860 / 4]);
+        FP::callCdeclFarA<void>(0x004e42c0, buffer2.data(), systemTexts[0x958 / 4]);
+        FUN_00477550_showMessage(messageY, 2, &FP::getData<uint8_t>(0x005ae3ec), buffer1.data(), buffer2.data());
+    }
+
+    /// The kill counters and titles of the item world, mode 3.
+    void LAB_004767be_itemWorldKill(DisaMapUnit* attacker, DisaMapUnit* victim) {
+        if (victim->alliance != 0) FP::getData<uint32_t>(0x006772b4) += victim->isGeoSymbol == 0 ? 1 : 0;
+
+        const uint32_t textStyle = FP::getData<DisaSettings*>(0x005d7c40)->field_0x30;
+        const bool isOldTextStyle = textStyle == 1 || textStyle == 0;
+        std::array<uint8_t, 0x100> buffer1{};
+        std::array<uint8_t, 0x100> buffer2{};
+
+        int messageCount = 0;
+        if (attacker && attacker->alliance == 0 && victim->character->getItemWorldResidentIndex() >= 0) {
+            subdueResident(victim->character, isOldTextStyle, buffer1);
+            messageCount = 1;
+        }
+
+        switch (static_cast<uint8_t>(victim->itemWorldTitle)) {
+        case 0x83:
+            ++FP::getData<uint32_t>(0x006772a4);
+            break;
+        case 0x84:
+            ++FP::getData<uint32_t>(0x006772a8);
+            break;
+        case 0x85:
+            ++FP::getData<uint32_t>(0x006772ac);
+            FP::getData<uint8_t>(0x0061942b) |= 0x10;
+            break;
+        case 0x86:
+            ++FP::getData<uint32_t>(0x006772ac);
+            ++FP::getData<uint32_t>(0x006772b0);
+            FP::getData<uint8_t>(0x0061942b) |= 0x10;
+            giveItemGeneralReward(isOldTextStyle, messageCount * 0x18 + 0x3a, buffer1, buffer2);
+            break;
+        default:
+            break;
+        }
+    }
+
+    /// Dark Assembly, mode 4: the killed senator likes the player less and counts the kill.
+    void LAB_00476721_senatorKill(DisaMapUnit* victim) {
+        auto* senator = static_cast<DisaSenatorEntry*>(victim->senatorInfo);
+        if (!senator) return;
+        const int roll = static_cast<int>(FP::callStdFastFarA<uint64_t>(0x0046e1a0, 5));
+        senator->favor = static_cast<int8_t>(std::max(senator->favor - roll - 1, -99));
+        if (senator->killCount < 9999) ++senator->killCount;
+    }
+
+    /// The rewards of a kill: counters, HL, mana and experience. Ends at LAB_00476703 like the original.
+    void LAB_00476337_rewardKill(DisaMapUnit* attacker, DisaMapUnit* victim, DisaBattleAction* action) {
+        const auto incrementCapped = [](uint32_t& counter, uint32_t limit) { counter = std::min(counter + 1, limit); };
+        const int8_t gameMode = FP::getData<int8_t>(aGameMode);
+        int64_t experienceDivisor = 1;
+        if (attacker && attacker->alliance == 0 && victim->alliance == 0) {
+            if (gameMode != 5) {
+                int32_t& kills = FP::getData<int32_t>(0x0065dafc);
+                if (kills < 1000000000) ++kills;
+                uint8_t& titleFlags = FP::getData<uint8_t>(0x0061942b);
+                if (kills >= 50) titleFlags |= 4; //0x32
+                if (kills >= 100) titleFlags |= 8;
+                FP::getData<uint8_t>(0x0061942c) |= 1;
+                incrementCapped(FP::getData<uint32_t>(0x0065e0ec), 9999);
+                incrementCapped(FP::getData<uint32_t>(0x0065e0f0), 9999);
+            }
+            experienceDivisor = 4;
+        }
+        DisaPartyCharacterInfo* victimCharacter = victim->character;
+        if (victimCharacter->isExperienceQuartered()) experienceDivisor = 4;
+        victim->removeFramesLeft = 20; //0x14
+        victimCharacter->currentHP = 0;
+        if (gameMode == 5) return;
+
+        if (victim->alliance != 0) {
+            if (!attacker) return;
+            if (attacker->character && attacker->alliance == 0) {
+                int64_t money = FP::callStdFastFarA<int64_t>(0x0046da60, victimCharacter);
+                money = money * ((FP::getData<uint8_t>(aGeoEffectMoney + victim->geoPanelColor * 0x20) + 2) * 50) / 100;
+                money = money * (attacker->character->specialistBonus[40] + 100) / 100;
+                FP::getData<int64_t>(0x00619580) += money;
+                incrementCapped(FP::getData<uint32_t>(0x0065e0f4), 1000000);
+                incrementCapped(FP::getData<uint32_t>(0x0065e0f8), 1000000);
+                FP::getData<uint32_t>(0x0065e114) |= FP::callStdFastFarA<uint32_t>(0x00504ac0, victim);
+                FUN_004d63b0_EnemyUnitKilled(victimCharacter);
+            }
+        }
+
+        if (!attacker || !attacker->character) return;
+        DisaPartyCharacterInfo* attackerCharacter = attacker->character;
+        if (!attackerCharacter->isDepraved()) {
+            const int64_t victimLevel = static_cast<int16_t>(victimCharacter->level);
+            const int64_t manaGain = victimLevel * (attackerCharacter->specialistBonus[42] + 100) / 100;
+            const int64_t mana = std::min<int64_t>(manaGain + attackerCharacter->mana, 9999999);
+            attackerCharacter->mana = static_cast<uint32_t>(mana);
+        }
+
+        int64_t experience = FP::callStdFastFarA<int64_t>(0x0046d9c0, victimCharacter);
+        const int geoExperienceBonus = FP::getData<uint8_t>(aGeoEffectExperience + victim->geoPanelColor * 0x20);
+        experience = experience * ((geoExperienceBonus + 2) * 50) / 100 / experienceDivisor;
+        if (uint8_t& rewardFlags = FP::getData<uint8_t>(0x006194cd); (rewardFlags & 0x40) != 0) {
+            rewardFlags &= 0xbf;
+            experience *= 3;
+        }
+
+        if (action->helperCount < 1) {
+            if (!attackerCharacter->isDepraved()) {
+                attackerCharacter->experience += experience * (attackerCharacter->specialistBonus[41] + 100) / 100;
+            }
+            return;
+        }
+        //no helper, so split experience between all
+        const int64_t share = std::max<int64_t>(experience / (action->helperCount + 1), 1);
+        for (int i = 0; i < action->helperCount + 1; ++i) {
+            DisaPartyCharacterInfo* helper = DisaMapUnit::get(action->attackers[i])->character;
+            if (!helper || helper->isDepraved()) continue;
+            helper->experience += share * (helper->specialistBonus[41] + 100) / 100;
+        }
+    }
+}
+
+int __fastcall FUN_00476160_applyHit(DisaMapUnit* attacker, DisaMapUnit* victim, DisaBattleAction* action, int targetIndex, int force) {
+    //return FP::callFastFarA<int>(0x00476160, attacker, victim, action, targetIndex, force);
+    DisaPartyCharacterInfo* victimCharacter = victim->character;
+    if (!victimCharacter) return 0;
+    const int32_t oldHp = static_cast<int32_t>(victimCharacter->currentHP);
+    if (oldHp <= 0) return 0;
+
+    const int32_t amount = action->amount[targetIndex];
+    const bool isInvincible = FP::getData<uint8_t>(aGeoEffectInvincible + victim->geoPanelColor * 0x20) != 0;
+    if (!isInvincible || force != 0 || amount < 0) {
+        victimCharacter->currentHP = static_cast<uint32_t>(oldHp) - static_cast<uint32_t>(amount);
+    }
+
+    //an Invincible panel blocks new ailments (the first 6) and stat losses (the rest)
+    const std::array<int8_t, 0x10>& changes = action->statusChanges[targetIndex];
+    std::span<int8_t, 12> statuses = victimCharacter->getStatusBytes();
+    for (int i = 0; i < 12; ++i) {
+        if (isInvincible && (i < 6 ? changes[i] > 0 : changes[i] < 0)) continue;
+        const int value = changes[i] + statuses[i];
+        statuses[i] = static_cast<int8_t>(std::clamp(value, i < 6 ? 0 : -50, 100));
+    }
+
+    const int8_t gameMode = FP::getData<int8_t>(aGameMode);
+    if (gameMode == 4 && victim->alliance == 2 && victim->modelType == 0) {
+        victim->alliance = 1;
+        victim->aiMode = 2;
+        victim->isSenator = false;
+        if (static_cast<int32_t>(victimCharacter->currentHP) <= 0) victimCharacter->currentHP = 0;
+        FP::callStdFastFarA<void>(0x0046b170, victim, 0, static_cast<int32_t>(victimCharacter->currentHP), 0);
+    }
+
+    int hasDied = 0;
+    if (static_cast<int32_t>(victimCharacter->currentHP) <= 0) {
+        hasDied = 1;
+        LAB_00476337_rewardKill(attacker, victim, action);
+
+        switch (FP::getData<int8_t>(aGameMode)) {
+        case 1:
+            if (DisaDungeon& dungeon = FP::getData<DisaDungeon>(0x00653a98); victim->alliance == 1 && dungeon.sx2 < 65000) {
+                ++dungeon.sx2;
+            }
+            break;
+        case 3:
+            LAB_004767be_itemWorldKill(attacker, victim);
+            break;
+        case 4:
+            LAB_00476721_senatorKill(victim);
+            break;
+        default:
+            break;
+        }
+
+        FP::callStdFastFarA<uint32_t>(0x00475ab0, static_cast<int>(victim->index));
+        FP::callFarA<void>(0x004d2960);
+        for (int i = 0; i < DisaMapUnit::count; ++i) FP::callStdFastFarA<int>(0x004da100, DisaMapUnit::get(i));
+    }
+
+    //reached with and without a kill, heals included
+    if (attacker && attacker->character) {
+        if (action->helperCount < 1) levelUp(attacker);
+        else {
+            for (int i = 0; i < action->helperCount + 1; ++i) {
+                DisaMapUnit* helper = DisaMapUnit::get(action->attackers[i]);
+                if (helper->character) levelUp(helper);
+            }
+        }
+    }
+
+    victimCharacter = victim->character;
+    if (!victimCharacter) return hasDied;
+    if (static_cast<int32_t>(victimCharacter->currentHP) > static_cast<int32_t>(victimCharacter->activeStats.hp)) {
+        victimCharacter->currentHP = victimCharacter->activeStats.hp;
+    }
+    if (action->amount[targetIndex] != 0) {
+        victim->hpBarMax = static_cast<int32_t>(victimCharacter->activeStats.hp);
+        victim->hpBarFrom = static_cast<int32_t>(victimCharacter->currentHP);
+        victim->hpBarTo = oldHp;
+        victim->hpBarFrame = 0;
+        victim->hpBarFrames = 60; //0x3c
+        victim->hpBarColor = victim->alliance;
+    }
+    FUN_004db610_updateStats(victimCharacter, victim->alliance);
+    return hasDied;
+}
+
+__declspec(naked) int FUN_00476160_applyHit_NoneStd(DisaBattleAction* action, int targetIndex, int force) {
+    //attacker and victim stay in ECX and EDX, the stack arguments are pushed again for the fastcall to pop
+    __asm {
+        push [esp + 12]
+        push [esp + 12]
+        push [esp + 12]
+        call FUN_00476160_applyHit
+        ret
+    }
+}

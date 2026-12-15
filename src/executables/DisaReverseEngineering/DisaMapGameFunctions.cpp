@@ -998,7 +998,7 @@ namespace {
     }
     /// Original function: FUN_00476160, applies the hit to the target, attacker can be nullptr.
     void FUN_00476160_applyHit(DisaMapUnit* attacker, DisaMapUnit& target, DisaHit& hit, int param4, int param5) {
-        FP::callFastFarA<void>(0x00476160, attacker, &target, &hit, param4, param5);
+        ::FUN_00476160_applyHit(attacker, &target, reinterpret_cast<DisaBattleAction*>(&hit), param4, param5);
     }
     /// Original function: FUN_00476d90, spawns a projectile in the first free slot of DAT_00730f10, returns it or -1.
     int FUN_00476d90_spawnProjectile(int owner, int type, int power, float x, float y, float z, float param7, float directionX,

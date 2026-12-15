@@ -78,6 +78,22 @@ void PG_DisaPartyCharacter::setPortraitFromFaceId(unsigned short faceId) {
     }
 }
 
+std::span<int8_t, 12> PG_DisaPartyCharacter::getStatusBytes() {
+    return std::span<int8_t, 12>(reinterpret_cast<int8_t*>(field_0x304.data()), 12);
+}
+
+bool PG_DisaPartyCharacter::isDepraved() const {
+    return reinterpret_cast<const int8_t*>(field_0x304.data())[5] != 0;
+}
+
+int8_t PG_DisaPartyCharacter::getItemWorldResidentIndex() const {
+    return static_cast<int8_t>(field_0x684 & 0xff);
+}
+
+bool PG_DisaPartyCharacter::isExperienceQuartered() const {
+    return reinterpret_cast<const uint8_t*>(&field_0x69c)[2] != 0;
+}
+
 std::string PG_DisaPartyCharacter::toString() const {
     std::stringstream stream;
     stream << "(" << std::setw(4) << std::setfill(' ') << characterId << ") " << getName() << " - " << getTitle() << ";";

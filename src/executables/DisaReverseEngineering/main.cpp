@@ -212,7 +212,13 @@ struct HockManager {
         replaceFunction("assemblyMenu", "The dark assembly menu", 0x004a0d72, FUN_0048dfd0_ProccessAssemblyMenu);
         replaceFunction("assemblyMenu", "The dark assembly menu", 0x0049f06c, FUN_0048cd40_BuildAssemblyUnitInfosLookup);
         replaceFunction("assemblyMenu", "The dark assembly menu", 0x004a0bfc, FUN_0048cd40_BuildAssemblyUnitInfosLookup);
-        replaceFunction("enemyUnitKilled", "Records history when enemy unit killed", 0x004764ea, FUN_004d63b0_EnemyUnitKilled);
+        replaceFunction("enemyUnitKilled", "Records history when enemy unit killed", 0x004764ea, FUN_004d63b0_EnemyUnitKilled); //inside FUN_00476160, its port calls it directly
+
+        //every call of FUN_00476160. 0x00465bd1 and 0x00465cd0 sit in FUN_0045c0f0, whose port calls FUN_00476160_applyHit itself
+        for (unsigned int address : { 0x0044bba2u, 0x0044c8d8u, 0x00465bd1u, 0x00465cd0u, 0x00469a34u, 0x0046a0adu, 0x00476069u, 0x004760deu,
+            0x004b5c72u, 0x004b5e4eu }) {
+            replaceFunction("applyHit", "Applies damage or a heal, rewards a kill and levels up the attacker", address, FUN_00476160_applyHit_NoneStd);
+        }
 
 
         replaceFunction("getSpriteData", "Finds loaded sprite data with given sprite id", 0x0046b262, FUN_004de880_getSpriteData);
