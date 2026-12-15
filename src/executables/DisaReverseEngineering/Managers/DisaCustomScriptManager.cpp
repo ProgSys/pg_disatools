@@ -44,7 +44,7 @@ int DisaCustomScriptManager::readScript(unsigned int*& dataLocation, int scriptI
     if (auto split = PG_DisaIdentifier::splitScriptId(scriptId); PG_DisaIdentifier::isCustomScriptId(split)) {
         switch (split.first) {
         case PG_DisaIdentifier::ScriptType_Magic: {
-            const auto& info = DisaCustomModificationsManager::get()->getMagicModel()->getMagicInfo(split.second);
+            const auto& info = DisaCustomModificationsManager::get()->getMagicModel()->getMagicInfo(PG_DisaIdentifier::getMagicIdFromScriptId(split));
             if (!info.modInfo) return -1;
 
             if (!info.scriptIdentifier.isValid()) {

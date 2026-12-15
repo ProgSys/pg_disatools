@@ -86,6 +86,9 @@ struct PG_DisaIdentifier {
 	static inline bool isCustomMagicId(unsigned int id) { return id >= customMagicIdStart; }
 
 	static std::pair<uint8_t, uint32_t> splitScriptId(unsigned int id); //to type and id
+	/// Magic script ids (type 2) are built in FUN_004680c1 as 2000000 + [50000 variant] + direction(0-3) * 10000 + magicId,
+	/// with the fallbacks 2050000 + magicId, 2150000 and 2100000. Returns the magicId, or -1 if the value isn't such a magic script.
+	static int getMagicIdFromScriptId(std::pair<uint8_t, uint32_t> value);
 	static bool isCustomScriptId(std::pair<uint8_t, uint32_t> value); //to type and id
 	static inline bool isCustomScriptId(unsigned int id) { return isCustomScriptId(splitScriptId(id)); }
 

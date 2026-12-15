@@ -54,10 +54,20 @@ std::pair<uint8_t, uint32_t> PG_DisaIdentifier::splitScriptId(unsigned int id) {
 	return { id / scriptTypeRange, id % scriptTypeRange };
 }
 
+int PG_DisaIdentifier::getMagicIdFromScriptId(std::pair<uint8_t, uint32_t> value) {
+	if (value.first != ScriptType_Magic) return -1;
+	// 0-49999: direction * 10000 + magicId, 50000-99999: same with the 50000 variant. 100000+ are generic scripts like 2100000 and 2150000.
+	if (value.second >= 100000) return -1;
+	return value.second % 10000;
+}
+
 bool PG_DisaIdentifier::isCustomScriptId(std::pair<uint8_t, uint32_t> value) {
 	if (value.first > 9) return true;
 	switch (value.first) {
-	case ScriptType_Magic: return isCustomMagicId(value.second);
+	case ScriptType_Magic: {
+		const int magicId = getMagicIdFromScriptId(value);
+		return magicId >= 0 && isCustomMagicId(magicId);
+	}
 	}
 
 	return false;
