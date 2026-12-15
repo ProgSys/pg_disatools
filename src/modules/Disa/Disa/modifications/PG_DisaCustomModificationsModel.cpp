@@ -100,6 +100,7 @@ static bool applyGuiBar(const PG_DisaModInfo& mod, const nlohmann::json& j, std:
 static bool applyHealExp(const PG_DisaModInfo& mod, const nlohmann::json& j, std::optional<PG_DisaCustomModificationsModel::HealExp>& settings) {
 	const auto block = j.find("healExp");
 	if (block == j.end()) return false;
+	if (!settings) settings.emplace();
 	if (!block->is_object()) {
 		OUT_WARNING("Mod '" << mod.name << "': \"healExp\" is no object, it keeps the defaults");
 		return true;
