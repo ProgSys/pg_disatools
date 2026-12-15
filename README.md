@@ -8,7 +8,7 @@ You can download the latest version of the tools here:
 
 
 # Newest version
-* **[Version v1.2.4 beta](https://www.dropbox.com/scl/fi/r7a6fdgcr3tdtnbye9lfu/Disgaea-Tools-v1.2.4-beta.zip?rlkey=alp74nruo8i9yua64m2rjd7pz&dl=0)**
+* **[Version v1.2.5 beta](https://www.dropbox.com/scl/fi/u1pf8hu4q85m0rnsl0a0h/Disgaea-Tools-v1.2.5-beta.zip?rlkey=oicwfpp6lefz41fjm51seqdjg&dl=0)**
 
 [Last change log](https://github.com/ProgSys/pg_disatools/blob/master/changelog.txt):
 ```
@@ -40,6 +40,10 @@ You can download the latest version of the tools here:
     - Mod characters using an original face now display it correctly
 	- Mods can load there own WISH.DAT file. See wiki for more info.
     - Breaking: some character JSON keys were renamed (e.g. "stats" is now "itemAptitude"), old keys are no longer read
+===  15.12.2026 - v1.2.5  ===
+ * DisaReverseEngineering v5.1.0 beta
+    - Fixed soft lock in certain skill/magic
+	- Added ability to add healer exp
 ```
 
 ## Content
@@ -124,6 +128,7 @@ This tool allows you to open, view, convert and export TX2 images.
 * [Version v1.2.1 beta](https://www.dropbox.com/scl/fi/rzfp0ov9psbf18y1xnm2z/Disgaea-Tools-v1.2.1-beta.zip?rlkey=zxmof1a9b54kr077vuaa533ea&dl=0)
 * [Version v1.2.2 beta](https://www.dropbox.com/scl/fi/dyk7jbepsl24m3xmvt4pe/Disgaea-Tools-v1.2.2-beta.zip?rlkey=dhbdasr9yvgu76ks3v0vzv8j4&dl=0)
 * [Version v1.2.3 beta](https://www.dropbox.com/scl/fi/6ll242z1y40g1fa792mq8/Disgaea-Tools-v1.2.3-beta.zip?rlkey=53oa6s9nfrd7dpjnodlgjzugv&dl=0)
+* [Version v1.2.4 beta](https://www.dropbox.com/scl/fi/r7a6fdgcr3tdtnbye9lfu/Disgaea-Tools-v1.2.4-beta.zip?rlkey=alp74nruo8i9yua64m2rjd7pz&dl=0)
 ---
 
 # Disclaimer && License

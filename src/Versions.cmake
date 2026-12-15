@@ -2,7 +2,7 @@
 # Each pg_app_version entry gives its target a PG_AppVersion.h (APP_VERSION, APP_NAME) and a VERSIONINFO resource.
 
 # Suite version, used for release packaging
-set(PROJECT_GLOBAL_NUMBER 1.2.4)
+set(PROJECT_GLOBAL_NUMBER 1.2.5)
 
 #              target                  version   display name
 pg_app_version(DisaFileManager         0.7.4     "Disa File Manager")
@@ -13,4 +13,4 @@ pg_app_version(DisaTx2Editor           0.1.2     "Disa TX2 Editor")
 pg_app_version(DisaScriptTest          0.1.2     "Disa Script Test")
 
 # j.dll. The Disa module uses it as install version and checks mods' min_supported_version against major.minor.patch
-pg_app_version(DisaReverseEngineering  0.5.0.0   "Disa mod runtime")
+pg_app_version(DisaReverseEngineering  0.5.1.0   "Disa mod runtime")

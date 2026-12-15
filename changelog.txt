@@ -665,3 +665,8 @@
     - Mod characters using an original face now display it correctly
 	- Mods can load there own WISH.DAT file. See wiki for more info.
     - Breaking: some character JSON keys were renamed (e.g. "stats" is now "itemAptitude"), old keys are no longer read
+	
+===  15.12.2026 - v1.2.5  ===
+ * DisaReverseEngineering v5.1.0 beta
+    - Fixed soft lock in certain skill/magic
+	- Added ability to add healer exp
