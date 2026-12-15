@@ -908,7 +908,6 @@ int __fastcall FUN_00476160_applyHit(DisaMapUnit* attacker, DisaMapUnit* victim,
                 DisaMapUnit* helper = DisaMapUnit::get(action->attackers[i]);
                 if (helper->character) levelUp(helper);
             }
-            for (DisaMapUnit* helper : getTeam(action) | std::views::filter(hasCharacter)) levelUp(helper);
         }
     }
 
