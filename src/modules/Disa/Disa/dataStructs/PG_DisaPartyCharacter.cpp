@@ -78,20 +78,12 @@ void PG_DisaPartyCharacter::setPortraitFromFaceId(unsigned short faceId) {
     }
 }
 
-std::span<int8_t, 12> PG_DisaPartyCharacter::getStatusBytes() {
-    return std::span<int8_t, 12>(reinterpret_cast<int8_t*>(field_0x304.data()), 12);
+std::span<int8_t, PG_DisaPartyCharacter::Status_ChangeCount> PG_DisaPartyCharacter::getStatusBytes() {
+    return std::span<int8_t, Status_ChangeCount>(statusBytes.data(), Status_ChangeCount);
 }
 
 bool PG_DisaPartyCharacter::isDepraved() const {
-    return reinterpret_cast<const int8_t*>(field_0x304.data())[5] != 0;
-}
-
-int8_t PG_DisaPartyCharacter::getItemWorldResidentIndex() const {
-    return static_cast<int8_t>(field_0x684 & 0xff);
-}
-
-bool PG_DisaPartyCharacter::isExperienceQuartered() const {
-    return reinterpret_cast<const uint8_t*>(&field_0x69c)[2] != 0;
+    return statusBytes[Status_Deprave] != 0;
 }
 
 std::string PG_DisaPartyCharacter::toString() const {
@@ -122,9 +114,7 @@ nlohmann::json PG_DisaPartyCharacter::toJson() const {
     j["resFire"] = specialistBonus[Specialist_ResFire];
     j["resWind"] = specialistBonus[Specialist_ResWind];
     j["resIce"] = specialistBonus[Specialist_ResIce];
-    j["field_0x304"] = field_0x304;
-    j["field_0x30c"] = field_0x30c;
-    j["field_0x310"] = field_0x310;
+    j["statusBytes"] = statusBytes;
 
     j["skillEXP"] = skillEXP;
     j["skillId"] = skillId;
@@ -154,7 +144,7 @@ nlohmann::json PG_DisaPartyCharacter::toJson() const {
     j["field_0x66c"] = field_0x66c;
     j["field_0x66e"] = field_0x66e;
     j["immunity"] = immunity;
-    j["field_0x672"] = field_0x672;
+    j["randomNameOffset"] = randomNameOffset;
 
     j["baseResFire"] = baseResFire;
     j["baseResWind"] = baseResWind;
@@ -169,12 +159,13 @@ nlohmann::json PG_DisaPartyCharacter::toJson() const {
     j["movement"] = movement;
     j["counterBase"] = counterBase;
     j["counter"] = counter;
-    j["field_0x680"] = field_0x680;
+    j["gender"] = gender;
     j["skillCount"] = skillCount;
 
     j["paletteIndex"] = paletteIndex;
     j["learnSpeed"] = learnSpeed;
-    j["field_0x684"] = field_0x684;
+    j["itemWorldResidentIndex"] = itemWorldResidentIndex;
+    j["field_0x685"] = field_0x685;
     j["field_0x686"] = field_0x686;
     j["movementType"] = movementType;
     j["attackRange"] = attackRange;
@@ -182,18 +173,21 @@ nlohmann::json PG_DisaPartyCharacter::toJson() const {
     j["weaponSprite"] = weaponSprite;
     j["portraitImageId"] = portraitImageId;
     j["portraitColor"] = portraitColor;
-    j["field_0x68d"] = field_0x68d;
-    j["field_0x68e"] = field_0x68e;
-    j["field_0x68f"] = field_0x68f;
+    j["assemblyRank"] = assemblyRank;
+    j["strengthMultiplier"] = strengthMultiplier;
+    j["creationQuality"] = creationQuality;
     j["mentorIndex"] = mentorIndex;
     j["rosterIndex"] = rosterIndex;
     j["alliance"] = alliance;
-    j["field_0x693"] = field_0x693;
-    j["field_0x694"] = field_0x694;
-    j["field_0x698"] = field_0x698;
-    j["field_0x69a"] = field_0x69a;
-    j["field_0x69c"] = field_0x69c;
-    j["field_0x6a0"] = field_0x6a0;
+    j["mapAlliance"] = mapAlliance;
+    j["deletedUnitsLevelSum"] = deletedUnitsLevelSum;
+    j["deletedUnitsCount"] = deletedUnitsCount;
+    j["transmigrationCount"] = transmigrationCount;
+    j["savedActionState"] = savedActionState;
+    j["savedMoveState"] = savedMoveState;
+    j["isClone"] = isClone;
+    j["isToughVariant"] = isToughVariant;
+    j["totalLevel"] = totalLevel;
 
     j["nameTextGroup"] = nameTextGroup;
     j["nameTextIndex"] = nameTextIndex;

@@ -670,8 +670,8 @@ void FUN_0048dfd0_ProccessAssemblyMenu() {
                 creationCharacter.nameTextStyle = strType;
                 creationCharacter.rosterIndex = assemblyParentUnit->rosterIndex;
                 creationCharacter.mentorIndex = assemblyParentUnit->mentorIndex;
-                creationCharacter.field_0x69a = assemblyParentUnit->field_0x69a;
-                creationCharacter.field_0x6a0 = assemblyParentUnit->field_0x6a0;
+                creationCharacter.transmigrationCount = assemblyParentUnit->transmigrationCount;
+                creationCharacter.totalLevel = assemblyParentUnit->totalLevel;
 
             }
             else {

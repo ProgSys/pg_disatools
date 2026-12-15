@@ -231,7 +231,7 @@ void FUN_004dafc0_buildCharacter(DisaPartyCharacterInfo* character, int characte
 
     std::memset(character, 0, sizeof(DisaPartyCharacterInfo));
     character->alliance = alliance;
-    character->field_0x693 = alliance;
+    character->mapAlliance = alliance;
     character->charDatIndex = static_cast<uint16_t>(dataIndex);
     const DisaDataCharacterInfo& data = FP::getData<const DisaDataCharacterInfo*>(0x005d9cdc)[dataIndex];
     character->level = static_cast<uint16_t>(level); //only the low word of level is written
@@ -262,7 +262,7 @@ void FUN_004dafc0_buildCharacter(DisaPartyCharacterInfo* character, int characte
     character->characterId = data.characterId;
     character->counter = static_cast<uint8_t>(data.counter);
     character->counterBase = static_cast<uint8_t>(data.counter);
-    character->field_0x68f = 0x02; //mov word ptr [edi + 0x68f], 0xff02 also writes the mentorIndex
+    character->creationQuality = 0x02; //average, mov word ptr [edi + 0x68f], 0xff02 also writes the mentorIndex
     character->mentorIndex = -1;
     character->rosterIndex = 0xff;
     character->mana = 0;
@@ -306,7 +306,7 @@ void FUN_004dafc0_buildCharacter(DisaPartyCharacterInfo* character, int characte
 
     //name kind from the gender: 0 = name from the data, otherwise the name group for FUN_004dadd0 plus 1
     int nameKind = static_cast<int8_t>(data.gender);
-    int8_t& genderByte = character->field_0x680;
+    int8_t& genderByte = character->gender;
     if (characterId == 0xb66) { // 2918
         genderByte = 0;
         nameKind = 0;
@@ -333,7 +333,8 @@ void FUN_004dafc0_buildCharacter(DisaPartyCharacterInfo* character, int characte
 
     character->movementType = static_cast<uint8_t>(data.movementType);
     character->attackRange = static_cast<uint8_t>(data.unknownValue0x78);
-    character->field_0x684 = 0xffff;
+    character->itemWorldResidentIndex = -1; //mov word ptr [edi + 0x684], 0xffff
+    character->field_0x685 = 0xff;
 
     //portrait
     {
@@ -387,7 +388,7 @@ void FUN_004dafc0_buildCharacter(DisaPartyCharacterInfo* character, int characte
     else {
         nameResult = static_cast<uint16_t>(FP::callFastFarA<uint32_t>(0x004dadd0, nameKind - 1, character->charName.data(), &character->nameTextGroup, &character->nameTextIndex));
     }
-    character->field_0x672 = nameResult;
+    character->randomNameOffset = nameResult;
 
     const DisaSettings* settings = FP::getData<DisaSettings*>(0x005d7c40);
     character->nameTextStyle = settings->field_0x30;
@@ -673,7 +674,7 @@ namespace {
 
     /// A slain innocent of the item world: marks its resident in the floor item and shows the message.
     void subdueResident(DisaPartyCharacterInfo* victimCharacter, bool isOldTextStyle, std::array<uint8_t, 0x100>& buffer) {
-        uint16_t& residentLevel = FP::getData<uint16_t>(0x00653fa0 + victimCharacter->getItemWorldResidentIndex() * 4);
+        uint16_t& residentLevel = FP::getData<uint16_t>(0x00653fa0 + victimCharacter->itemWorldResidentIndex * 4);
         residentLevel = static_cast<uint16_t>(residentLevel % 10000 + 10000);
 
         const void* text = FP::getData<const void* const*>(aSystemTexts)[0x920 / 4];
@@ -734,7 +735,7 @@ namespace {
         std::array<uint8_t, 0x100> buffer2{};
 
         int messageCount = 0;
-        if (attacker && attacker->alliance == 0 && victim->character->getItemWorldResidentIndex() >= 0) {
+        if (attacker && attacker->alliance == 0 && victim->character->itemWorldResidentIndex >= 0) {
             subdueResident(victim->character, isOldTextStyle, buffer1);
             messageCount = 1;
         }
@@ -789,7 +790,7 @@ namespace {
             experienceDivisor = 4;
         }
         DisaPartyCharacterInfo* victimCharacter = victim->character;
-        if (victimCharacter->isExperienceQuartered()) experienceDivisor = 4;
+        if (victimCharacter->isClone != 0) experienceDivisor = 4;
         victim->removeFramesLeft = 20; //0x14
         victimCharacter->currentHP = 0;
         if (gameMode == 5) return;
@@ -799,7 +800,7 @@ namespace {
             if (attacker->character && attacker->alliance == 0) {
                 int64_t money = FP::callStdFastFarA<int64_t>(0x0046da60, victimCharacter);
                 money = money * ((FP::getData<uint8_t>(aGeoEffectMoney + victim->geoPanelColor * 0x20) + 2) * 50) / 100;
-                money = money * (attacker->character->specialistBonus[40] + 100) / 100;
+                money = money * (attacker->character->specialistBonus[DisaPartyCharacterInfo::Specialist_BonusHL] + 100) / 100;
                 FP::getData<int64_t>(0x00619580) += money;
                 incrementCapped(FP::getData<uint32_t>(0x0065e0f4), 1000000);
                 incrementCapped(FP::getData<uint32_t>(0x0065e0f8), 1000000);
@@ -812,7 +813,7 @@ namespace {
         DisaPartyCharacterInfo* attackerCharacter = attacker->character;
         if (!attackerCharacter->isDepraved()) {
             const int64_t victimLevel = static_cast<int16_t>(victimCharacter->level);
-            const int64_t manaGain = victimLevel * (attackerCharacter->specialistBonus[42] + 100) / 100;
+            const int64_t manaGain = victimLevel * (attackerCharacter->specialistBonus[DisaPartyCharacterInfo::Specialist_BonusMana] + 100) / 100;
             const int64_t mana = std::min<int64_t>(manaGain + attackerCharacter->mana, 9999999);
             attackerCharacter->mana = static_cast<uint32_t>(mana);
         }
@@ -827,7 +828,7 @@ namespace {
 
         if (action->helperCount < 1) {
             if (!attackerCharacter->isDepraved()) {
-                attackerCharacter->experience += experience * (attackerCharacter->specialistBonus[41] + 100) / 100;
+                attackerCharacter->experience += experience * (attackerCharacter->specialistBonus[DisaPartyCharacterInfo::Specialist_BonusEXP] + 100) / 100;
             }
             return;
         }
@@ -836,7 +837,7 @@ namespace {
         for (int i = 0; i < action->helperCount + 1; ++i) {
             DisaPartyCharacterInfo* helper = DisaMapUnit::get(action->attackers[i])->character;
             if (!helper || helper->isDepraved()) continue;
-            helper->experience += share * (helper->specialistBonus[41] + 100) / 100;
+            helper->experience += share * (helper->specialistBonus[DisaPartyCharacterInfo::Specialist_BonusEXP] + 100) / 100;
         }
     }
 }
