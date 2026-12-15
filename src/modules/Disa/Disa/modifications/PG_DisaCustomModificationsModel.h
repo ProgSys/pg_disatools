@@ -31,6 +31,7 @@
 #include <Disa/PG_DisaIdentifier.h>
 #include <Disa/utils/PG_DisaModInfo.h>
 #include <Util/PG_File.h>
+#include <cstdint>
 #include <list>
 #include <memory>
 #include <optional>
@@ -79,6 +80,16 @@ public:
 	};
 
 	/**
+	* @brief The "healExp" block of a mod.json. While a loaded mod has one, a heal gives the caster experience.
+	* @details Layered like BetterControls. The HP a target really got back, without overheal, turn into experience.
+	* The EXP bonus of the caster (specialist 41) applies too, like for a kill.
+	*/
+	struct HealExp {
+		float scale = 1.f; /// "scale", multiplies the total, 0 gives nothing and 2 doubles it
+		int64_t baseExp = 100; /// "baseExp", experience per 100 HP healed
+	};
+
+	/**
 	* @brief A game data file a mod replaces, like the "wish" key of a mod.json.
 	* @details Only the mod highest in the load order is used. The path is inside the "data" folder of the zip.
 	*/
@@ -106,6 +117,8 @@ public:
 	const std::optional<BetterControls>& getBetterControls() const { return m_betterControls; }
 	/// The settings of the custom progress bars, nullopt while no mod turns them on
 	const std::optional<GuiBar>& getGuiBar() const { return m_guiBar; }
+	/// The settings of the experience for heals, nullopt while no mod turns it on
+	const std::optional<HealExp>& getHealExp() const { return m_healExp; }
 	/// The WISH.DAT (Dark Assembly bills) of the mod highest in the load order, nullopt while no mod has one
 	const std::optional<DataFile>& getWishFile() const { return m_wishFile; }
 
@@ -123,6 +136,7 @@ private:
 	std::list<PG_DisaModInfo> m_modifications; //a list, the entries of the sub-models point into it
 	std::optional<BetterControls> m_betterControls;
 	std::optional<GuiBar> m_guiBar;
+	std::optional<HealExp> m_healExp;
 	std::optional<DataFile> m_wishFile;
 
 	std::unique_ptr<PG_DisaModSpritesModel> m_spritesModel;

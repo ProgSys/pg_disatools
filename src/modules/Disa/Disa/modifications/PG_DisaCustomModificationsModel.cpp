@@ -14,6 +14,7 @@
 #include <Util/Debug/PG_DebugOut.h>
 #include <Util/PG_StringUtil.h>
 #include <Resources/PG_ResourceName.h>
+#include <algorithm>
 
 using namespace PG_JsonUtil;
 
@@ -93,6 +94,25 @@ static bool applyGuiBar(const PG_DisaModInfo& mod, const nlohmann::json& j, std:
 }
 
 /**
+* @brief Lays the "healExp" block of the mod over the settings, like applyBetterControls.
+* @returns False when the mod has no block
+*/
+static bool applyHealExp(const PG_DisaModInfo& mod, const nlohmann::json& j, std::optional<PG_DisaCustomModificationsModel::HealExp>& settings) {
+	const auto block = j.find("healExp");
+	if (block == j.end()) return false;
+	if (!block->is_object()) {
+		OUT_WARNING("Mod '" << mod.name << "': \"healExp\" is no object, it keeps the defaults");
+		return true;
+	}
+
+	readFromJson(*block, "scale", settings->scale);
+	readFromJson(*block, "baseExp", settings->baseExp);
+	settings->scale = std::clamp(settings->scale, 0.f, 1000.f);
+	settings->baseExp = std::clamp<int64_t>(settings->baseExp, 0, 1000000);
+	return true;
+}
+
+/**
 * @brief Reads the path of a game data file from the mod.json, "wish": "WISH.DAT" is "data/WISH.DAT" in the zip.
 * @details The file itself is checked when it is loaded into the game.
 * @returns False when the mod has no such key
@@ -112,6 +132,7 @@ static bool applyDataFile(const PG_DisaModInfo& mod, const nlohmann::json& j, co
 void PG_DisaCustomModificationsModel::loadModifications(const PG_File& exePath) {
 	m_betterControls.reset();
 	m_guiBar.reset();
+	m_healExp.reset();
 	m_wishFile.reset();
 	m_spritesModel->clear();
 	m_facesModel->clear();
@@ -216,6 +237,10 @@ void PG_DisaCustomModificationsModel::loadModifications(const PG_File& exePath) 
 			}
 			if (applyGuiBar(*mod, loadInfo.json, m_guiBar)) {
 				OUT_INFO("Progress bars changed by mod '" << mod->name << "', material '" << m_guiBar->material << "'");
+			}
+			if (applyHealExp(*mod, loadInfo.json, m_healExp)) {
+				OUT_INFO("Heal experience changed by mod '" << mod->name << "', base " << m_healExp->baseExp << ", scale "
+					<< m_healExp->scale);
 			}
 			if (applyDataFile(*mod, loadInfo.json, "wish", m_wishFile)) {
 				OUT_INFO("WISH.DAT replaced by mod '" << mod->name << "' with '" << m_wishFile->pathInZip << "'");

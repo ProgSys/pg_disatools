@@ -901,6 +901,22 @@ int __fastcall FUN_00476160_applyHit(DisaMapUnit* attacker, DisaMapUnit* victim,
         }
     }
 
+    //BEGIN custom code
+    //a heal gives the caster experience while a mod has a "healExp" block, only for HP the target really got back
+    if (const auto& healExp = DisaCustomModificationsManager::get()->getHealExp();
+        healExp && amount < 0 && attacker && attacker->character && !attacker->character->isDepraved()) {
+        const int32_t maxHp = static_cast<int32_t>(victimCharacter->activeStats.hp);
+        const int32_t healed = std::min(static_cast<int32_t>(victimCharacter->currentHP), maxHp) - oldHp;
+        if (healed > 0) {
+            DisaPartyCharacterInfo* caster = attacker->character;
+            //the restored HP turn into experience, baseExp per 100 HP
+            const double experience = healed * (static_cast<double>(healExp->baseExp) / 100.0) * healExp->scale;
+            const int64_t bonus = caster->specialistBonus[DisaPartyCharacterInfo::Specialist_BonusEXP] + 100;
+            caster->experience += static_cast<int64_t>(experience) * bonus / 100;
+        }
+    }
+    //END custom code
+
     //reached with and without a kill, heals included
     if (attacker && attacker->character) {
         if (action->helperCount < 1) levelUp(attacker);
