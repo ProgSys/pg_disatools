@@ -222,7 +222,7 @@ struct HockManager {
 
 
         replaceFunction("getSpriteData", "Finds loaded sprite data with given sprite id", 0x0046b262, FUN_004de880_getSpriteData);
-        replaceFunction("getSpriteData", "Finds loaded sprite data with given sprite id", 0x0048e461, FUN_004de880_getSpriteData);
+        replaceFunction("getSpriteData", "Finds loaded sprite data with given sprite id", 0x0048e480, FUN_004de880_getSpriteData);
         replaceFunction("getSpriteData", "Finds loaded sprite data with given sprite id", 0x00490875, FUN_004de880_getSpriteData);
         replaceFunction("getSpriteData", "Finds loaded sprite data with given sprite id", 0x004d53c1, FUN_004de880_getSpriteData);
         replaceFunction("getSpriteData", "Finds loaded sprite data with given sprite id", 0x004d5e87, FUN_004de880_getSpriteData);
