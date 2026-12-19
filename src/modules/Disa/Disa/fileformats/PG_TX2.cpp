@@ -278,8 +278,9 @@ bool compressTX2(const PG_RGBAImage& imageIn, PG_TX2::Type compressionTypeIn, st
 
 		bytesOut[6] = log10(width) / 0.301029995;
 		bytesOut[7] = log10(height) / 0.301029995;
-		const unsigned int size = width * height;
-		memcpy(&bytesOut[12], &size, 4);
+		//+0x0e bit 0 = colour tables already in PC format; must be set when there are none, or the game loops forever (FUN_004e2b30)
+		const unsigned int flags = 0x00010000;
+		memcpy(&bytesOut[12], &flags, 4);
 		std::vector<S3::DXT1block> blocks;
 
 		if (S3::compressS3(imageIn, blocks)) {
@@ -302,8 +303,8 @@ bool compressTX2(const PG_RGBAImage& imageIn, PG_TX2::Type compressionTypeIn, st
 		bytesOut[4] = 0x02;
 		bytesOut[6] = log10(width) / 0.301029995;
 		bytesOut[7] = log10(height) / 0.301029995;
-		const unsigned int dimantion = width * 4 * 16;
-		memcpy(&bytesOut[12], &dimantion, 4);
+		const unsigned int flags = 0x00010000; //see DXT1
+		memcpy(&bytesOut[12], &flags, 4);
 		std::vector<S3::DXT5block> blocks;
 
 		if (S3::compressS3(imageIn, blocks)) {
@@ -323,8 +324,8 @@ bool compressTX2(const PG_RGBAImage& imageIn, PG_TX2::Type compressionTypeIn, st
 		bytesOut[4] = 0x03;
 		bytesOut[6] = log10(width) / 0.301029995;
 		bytesOut[7] = log10(height) / 0.301029995;
-		const unsigned int dimantion = width * height;
-		memcpy(&bytesOut[12], &dimantion, 4);
+		const unsigned int flags = 0x00010000; //see DXT1
+		memcpy(&bytesOut[12], &flags, 4);
 
 		unsigned int i = 16;
 		for (const glm::rgba& color : imageIn) {
@@ -485,7 +486,7 @@ bool PG_TX2::save(PG::STREAM::Out* writer) const {
 	writer->writeShort(header.colortableSize);
 	writer->writeShort(header.colortables.size());
 
-	writer->writeInt(65536);
+	writer->writeInt(65536); //+0x0e bit 0: colour tables already in PC format, the game needs it set (FUN_004e2b30)
 
 	for (const ColorTable& table : header.colortables) {
 		if (header.type == COLORTABLE_BGRA16 || header.type == COLORTABLE_BGRA256) {
