@@ -594,9 +594,9 @@ void __fastcall FUN_004b5490(unsigned int portraitImageId, unsigned int portrait
     if (portraitColor & 0x80) { //indicator that custom
         portraitColor = portraitColor & ~0x80;//remove indicator bit
         unsigned short id = portraitImageId | portraitColor << 8;
-        if (DisaCustomModificationsManager::FaceHeader* data = DisaCustomModificationsManager::get()->getFaceData(id, settings->field_0x21)) {
-            const unsigned int imgSize = data->isHD ? 160 : 40;
-            FP::callFastFarA<void>(0x0050eb30, data->header.data(), (float*)&FP::getData<float>(0x005ad534), (float)param_3, (float)param_4, param_5, param_6, param_7, 0, 0, imgSize, imgSize, portraitColor);
+        if (DisaCustomModificationsManager::FaceData* face = DisaCustomModificationsManager::get()->getFaceData(id, settings->field_0x21)) {
+            const unsigned int imgSize = face->isHD ? 160 : 40;
+            FP::callFastFarA<void>(0x0050eb30, face->image.getGameImage(), (float*)&FP::getData<float>(0x005ad534), (float)param_3, (float)param_4, param_5, param_6, param_7, 0, 0, imgSize, imgSize, portraitColor);
         }
         return;
     }
@@ -623,9 +623,9 @@ void __fastcall FUN_004b5490(unsigned int portraitImageId, unsigned int portrait
     }
     char* imgHeader;
     //CUSTOM CODE START
-    if (DisaCustomModificationsManager::FaceHeader* data = DisaCustomModificationsManager::get()->getFaceData(imageOffset, settings->field_0x21)) {
-        imgHeader = data->header.data();
-        imgSize = data->isHD ? 160 : 40;
+    if (DisaCustomModificationsManager::FaceData* face = DisaCustomModificationsManager::get()->getFaceData(imageOffset, settings->field_0x21)) {
+        imgHeader = (char*)face->image.getGameImage();
+        imgSize = face->isHD ? 160 : 40;
     }
     else { //CUSTOM CODE END
         imgHeader = FP::getData<char*>(0x00664098) + imageOffset * 0x88;//PortraitImageHeaders

@@ -8,12 +8,15 @@
 #include <Disa/modifications/PG_DisaCustomModificationsModel.h>
 #include <mutex>
 #include <condition_variable>
+#include <memory>
+#include <DisaImage.h>
 
 class DisaCustomModificationsManager: public PG_DisaCustomModificationsModel {
 public:
 	constexpr static uint32_t maxKillLevelSum = 99999999u;
 
 	using PG_DisaCustomModificationsModel::PG_DisaCustomModificationsModel;
+	~DisaCustomModificationsManager();
 
 
 	/**
@@ -33,14 +36,18 @@ public:
 	/// Replaces game dat tables (WISH.DAT) with the files of the mod highest in the load order, if one has them
 	void loadDatTablesIntoMemory();
 
-	struct FaceHeader {
-		bool isHD;
-		bool isOnlyOneImage;
-		std::array<char, 0x88> header;
+	struct FaceData {
+		bool isHD = false; ///< which of the two files the image was made from
+		bool isOnlyOneImage = false; ///< the mod has only an HD or only an SD file, so it is used for both
+		DisaImage image;
 	};
 
 	char* getSpriteData(unsigned int spriteId);
-	FaceHeader* getFaceData(unsigned int faceId, bool isHD);
+	/**
+	* @brief Loads the face image of the mods on first use and again when isHD changes.
+	* @return nullptr when no mod has the face or it failed to load.
+	*/
+	FaceData* getFaceData(unsigned int faceId, bool isHD);
 
 
 	void addCharacterToParty(const PG_DisaIdentifier& identifier, unsigned short level = 1, int8_t mentorIndex = -1) const;
@@ -69,7 +76,7 @@ public:
 	static DisaCustomModificationsManager* get();
 private:
 	std::unordered_map<unsigned int, std::vector<char>> m_spriteData; //loaded sprite files
-	std::unordered_map<unsigned int, std::vector<char>> m_faceData; //loaded face files
+	std::unordered_map<unsigned int, std::unique_ptr<FaceData>> m_faceData; //loaded face images, nullptr when loading failed
 	bool m_isHistoryChanged = true;
 	std::unordered_map<PG_DisaIdentifier, DisaAssemblyUnitInfo> m_assemblyHistory;
 

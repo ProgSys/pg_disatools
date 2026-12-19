@@ -75,58 +75,45 @@ char* DisaCustomModificationsManager::getSpriteData(unsigned int spriteId){
 	return loader.data;
 }
 
-static inline std::vector<char> buildFaceData(PG::STREAM::In* reader, unsigned int faceId, const PG_DisaModFacesModel::FaceInfo& info, bool isHD) {
-	constexpr unsigned int rawDataHeaderSize = sizeof(unsigned int) * 2 + sizeof(short);
-	std::vector<char> data;
-	unsigned int fileSize = reader->size();
-	data.resize(sizeof(DisaCustomModificationsManager::FaceHeader) + fileSize);
+static inline std::unique_ptr<DisaCustomModificationsManager::FaceData> buildFaceData(PG::STREAM::In* reader, const PG_DisaModFacesModel::FaceInfo& info, bool isHD) {
+	std::vector<char> tx2(reader->size());
+	reader->read(tx2.data(), tx2.size());
 
-	DisaCustomModificationsManager::FaceHeader& loader = *(DisaCustomModificationsManager::FaceHeader*)data.data();
-	memset(&loader, 0, sizeof(DisaCustomModificationsManager::FaceHeader));
-	if (info.fileHD.isEmpty()) loader.isHD = false;
-	if (info.fileSD.isEmpty()) loader.isHD = true;
-	else loader.isHD = isHD;
-	loader.isOnlyOneImage = info.fileHD.isEmpty() || info.fileSD.isEmpty();
+	auto face = std::make_unique<DisaCustomModificationsManager::FaceData>();
+	if (info.fileHD.isEmpty()) face->isHD = false;
+	else if (info.fileSD.isEmpty()) face->isHD = true;
+	else face->isHD = isHD;
+	face->isOnlyOneImage = info.fileHD.isEmpty() || info.fileSD.isEmpty();
 
-	char*& target = *((char**)&loader.header[12 * 4]);
-	target = data.data() + sizeof(DisaCustomModificationsManager::FaceHeader);
-	reader->read(target, fileSize);
-
-
-	FP::callFastFarA<void>(0x004e2810, loader.header.data());
-
-	return data;
+	if (!face->image.create(std::move(tx2))) return nullptr;
+	return face;
 }
 
 
-DisaCustomModificationsManager::FaceHeader* DisaCustomModificationsManager::getFaceData(unsigned int faceId, bool isHD) {
+DisaCustomModificationsManager::FaceData* DisaCustomModificationsManager::getFaceData(unsigned int faceId, bool isHD) {
 	//do we have data loaded?
 	if (auto findIt = m_faceData.find(faceId); findIt != m_faceData.end()) {
-		if (findIt->second.size() < sizeof(FaceHeader)) return nullptr;
-		auto* loader = (FaceHeader*)findIt->second.data();
-		if (loader->isOnlyOneImage || loader->isHD == isHD) return loader;
+		FaceData* face = findIt->second.get();
+		if (!face) return nullptr;
+		if (face->isOnlyOneImage || face->isHD == isHD) return face;
 	}
 
-	std::vector<char> data;
+	std::unique_ptr<FaceData>& face = m_faceData[faceId];
+	face.reset();
 	auto [reader, info] = getFacesModel()->createFaceReader(DisaCustomBaseModManager::exePath(), faceId, isHD);
+	if (!reader) return nullptr;
 
-	if (!reader) {
-		m_faceData[faceId] = std::move(data);
-		return nullptr;
-	}
-
-	data = buildFaceData(reader, faceId, info, isHD);
+	face = buildFaceData(reader, info, isHD);
 	delete reader;
+	if (!face) OUT_ERROR("Failed to read the face image " << faceId << "!");
+	return face.get();
+}
 
-	if (data.empty()) {
-		m_faceData[faceId] = std::move(data);
-		return nullptr;
+DisaCustomModificationsManager::~DisaCustomModificationsManager() {
+	//the game may have released its renderer and memory pools before this DLL unloads, so the images are not destroyed
+	for (auto& [faceId, face] : m_faceData) {
+		[[maybe_unused]] FaceData* leaked = face.release();
 	}
-
-	FaceHeader* loader = (FaceHeader*)data.data();
-	m_faceData[faceId] = std::move(data);
-	return loader;
-
 }
 
 namespace {
